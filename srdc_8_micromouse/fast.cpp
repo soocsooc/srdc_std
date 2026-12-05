@@ -93,6 +93,68 @@ static bool fastPathPrepare(bool slalom, short v_max, short gx, short gy, short 
   return true;
 }
 
+// pathShow()で区画に出す印。-1は経路外、0〜3は区画を出る向き(north〜west)、4はゴール
+static signed char path_mark[MAZESIZE_MAX][MAZESIZE_MAX];
+
+static const char * pathCell(int x, int y)
+{
+  static const char * const text[5] = {
+    "\x1b[32m^^", "\x1b[32m>>", "\x1b[32mvv", "\x1b[32m<<", "\x1b[36mGG"};
+  const signed char m = path_mark[x][y];
+  return (m < 0) ? nullptr : text[m];
+}
+
+bool FAST::pathShow(int mode)
+{
+  bool slalom;
+  short v_max;
+  switch (mode) {
+    case 4:
+      slalom = false;
+      v_max = g_run.max_speed;
+      break;
+    case 5:
+      slalom = true;
+      v_max = g_run.max_speed;
+      break;
+    case 8:
+      slalom = true;
+      v_max = g_run.max_speed_faster;
+      break;
+    default:
+      return false;
+  }
+
+  // 走行モードと同じく、保存した迷路のスタート区画から北向きで経路を作る
+  mapCopy();
+  g_map.positionInit();
+  t_path_cost cost;
+  uint32_t total_us;
+  costMake(slalom, v_max, &cost);
+  if (!g_map.fastPathMake(
+        g_map.goal_mx, g_map.goal_my, g_map.goal_mx2, g_map.goal_my2, cost, &total_us)) {
+    Serial.printf("mode %d: goal unreachable\r\n", mode);
+    return true;
+  }
+
+  memset(path_mark, -1, sizeof(path_mark));
+  int x = g_map.mypos.x, y = g_map.mypos.y;
+  for (int i = 0; i < g_map.fastPathLen(); i++) {
+    const t_global_direction d = g_map.fastPathDir(i);
+    path_mark[x][y] = (signed char)d;
+    x += (d == east) ? 1 : (d == west) ? -1 : 0;
+    y += (d == north) ? 1 : (d == south) ? -1 : 0;
+  }
+  path_mark[x][y] = 4;
+
+  g_adjust.mapDraw(pathCell);
+  Serial.printf(
+    "mode %d (%s, max %d mm/s): turn %lu ms, est. %lu ms\r\n", mode, slalom ? "slalom" : "pivot",
+    v_max, (unsigned long)(cost.turn / 1000), (unsigned long)(total_us / 1000));
+  g_map.fastPathPrint();
+  return true;
+}
+
 // 既知の迷路情報から走行時間が最小の経路(ダイクストラ法)を作り、直進区間をまとめて走る
 void FAST::run(short gx, short gy, short gx2, short gy2)
 {

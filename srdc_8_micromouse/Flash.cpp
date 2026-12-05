@@ -189,6 +189,10 @@ static void paramSerialExec(String line)
     g_adjust.mapView();  // 調整モード11と同じ表示
     return;
   }
+  if (cmd.equals("path")) {
+    if (!g_fast.pathShow(args.toInt())) Serial.println("usage: path <4|5|8>");
+    return;
+  }
   if (cmd.equals("set")) {
     int sp2 = args.indexOf(' ');
     if (sp2 < 0) {
@@ -214,7 +218,7 @@ static void paramSerialExec(String line)
     buzzerDisable();
     return;
   }
-  Serial.println("commands: list | list_r | list_a | map | set <key> <value>");
+  Serial.println("commands: list | list_r | list_a | map | path <mode> | set <key> <value>");
 }
 
 // USBシリアルからのパラメータ設定コマンドを受け付ける(ブロックしない)
