@@ -516,7 +516,8 @@ static String buildMazeMapHtml(void)
     } else if (wall == WALL) {
       map += "--+";
     } else if (wall == _UNKNOWN) {
-      map += "<span class=\"unknown\">??</span>+";
+      // ?\? は ?? のこと(??< がトライグラフと見なされないようにする)
+      map += "<span class=\"unknown\">?\?</span>+";
     } else {
       map += "<span class=\"virtual\">==</span>+";
     }
@@ -557,7 +558,8 @@ static String buildMazeMapHtml(void)
       } else if (south_wall == WALL) {
         map += "--+";
       } else if (south_wall == _UNKNOWN) {
-        map += "<span class=\"unknown\">??</span>+";
+        // ?\? は ?? のこと(??< がトライグラフと見なされないようにする)
+        map += "<span class=\"unknown\">?\?</span>+";
       } else {
         map += "<span class=\"virtual\">==</span>+";
       }

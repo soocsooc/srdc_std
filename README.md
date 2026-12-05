@@ -44,6 +44,16 @@ arduino-cli compile --profile esp32 srdc_8_micromouse
 arduino-cli upload -p COM3 --profile esp32 srdc_8_micromouse
 ```
 
+`parameter.h` などを書き換えてビルドを繰り返すときは、[tools/fast_build.py](tools/fast_build.py) を使うと速くなります。arduino-cli は毎回、使うライブラリを調べるためにソースを1つずつプリプロセスします。このスクリプトはその処理を飛ばして、変わったファイルだけを並列でコンパイルし、リンクします。
+
+```bash
+python tools/fast_build.py srdc_8_micromouse            # 差分ビルド
+python tools/fast_build.py srdc_8_micromouse -u COM3    # 差分ビルドして書き込む
+python tools/fast_build.py srdc_8_micromouse --full     # arduino-cli でビルドし直す
+```
+
+初回と、`#include` の行・ファイルの構成・`.ino`・`sketch.yaml` を変えたときは、自動で arduino-cli のフルビルドになります。ビルド結果は `%LOCALAPPDATA%\arduino\fastbuild` の下に置きます。
+
 `.ino` と `.h` はリポジトリの [.clang-format](.clang-format) で整形します。CI はスケッチのコンパイルと、clang-format による整形のチェックを行います。
 
 VS Code の clangd は `.vscode/compile_commands.json` を使ってヘッダを解決します。このファイルは Git で管理していないので、クローンした後やスケッチのファイルを増やした後に `python tools/make_compile_db.py` で作り直します。PC の g++ でビルドする `tools/step8_*` の下のファイルは、このデータベースを使わず、[.clangd](.clangd) に書いた MinGW 向けの設定で解析します。

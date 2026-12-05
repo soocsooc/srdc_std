@@ -94,7 +94,7 @@ static void sideUpdate(volatile t_sensor & s)
 {
   const short old = s.hist[s.hist_idx];  // SEN_DROP_LOOKBACK[ms]前の値
   s.hist[s.hist_idx] = s.value;
-  if (++s.hist_idx >= SEN_DROP_LOOKBACK) s.hist_idx = 0;
+  s.hist_idx = (s.hist_idx + 1) % SEN_DROP_LOOKBACK;
 
   if (s.value <= s.th_wall) {
     s.is_wall = false;

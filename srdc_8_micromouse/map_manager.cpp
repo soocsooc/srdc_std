@@ -90,6 +90,8 @@ char MapManager::wallDataGet(unsigned char x, unsigned char y, t_global_directio
     case east:
       return wall[x][y].east;
       break;
+    case glob_dir_error:  // 向きが決まっていないときは何もしない
+      break;
   }
   return 99;
 }
@@ -110,6 +112,8 @@ void MapManager::wallDataSet(
     case east:
       wall[x][y].east = data;
       break;
+    case glob_dir_error:  // 向きが決まっていないときは何もしない
+      break;
   }
 }
 
@@ -127,6 +131,8 @@ void MapManager::axisUpdate(void)
       break;
     case west:
       mypos.x--;
+      break;
+    case glob_dir_error:  // 向きが決まっていないときは何もしない
       break;
   }
 }
@@ -147,6 +153,8 @@ void MapManager::nextDir(t_local_direction l_local_dir)
       case west:
         mypos.dir = north;
         break;
+      case glob_dir_error:  // 向きが決まっていないときは何もしない
+        break;
     }
   } else if (l_local_dir == left) {
     switch (mypos.dir) {
@@ -161,6 +169,8 @@ void MapManager::nextDir(t_local_direction l_local_dir)
         break;
       case west:
         mypos.dir = south;
+        break;
+      case glob_dir_error:  // 向きが決まっていないときは何もしない
         break;
     }
   }
@@ -201,6 +211,8 @@ void MapManager::wallSet(bool IS_SEN_F, bool IS_SEN_R, bool IS_SEN_L)
       if (mypos.x > 0) wall[mypos.x - 1][mypos.y].east = IS_SEN_F ? WALL : NOWALL;
       if (mypos.y < (maze_y - 1)) wall[mypos.x][mypos.y + 1].south = IS_SEN_R ? WALL : NOWALL;
       if (mypos.y > 0) wall[mypos.x][mypos.y - 1].north = IS_SEN_L ? WALL : NOWALL;
+      break;
+    case glob_dir_error:  // 向きが決まっていないときは何もしない
       break;
   }
 }
