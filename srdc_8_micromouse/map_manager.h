@@ -74,6 +74,9 @@ public:
   // fastPathMake()で作った経路の次の方向。区画へ入るたびに呼ぶ(nextDirGet()と同じ戻り値)
   t_local_direction fastPathNext(t_global_direction * dir);
   void fastPathPrint(void);  // 経路をSerialへ出す
+  // fastPathMake()で作った経路の長さと、i番目の方向。経路を迷路の上に表示するときに使う
+  short fastPathLen(void) const { return fast_path_len; }
+  t_global_direction fastPathDir(int i) const { return (t_global_direction)fast_path[i]; }
   // ゴールへ行けないことを点滅で知らせ、スイッチで抜けるまで待つ(設計メモ §8)
   void unreachableWait(void);
   bool posIn(short x, short y, short x2, short y2);  // 現在位置が長方形内か

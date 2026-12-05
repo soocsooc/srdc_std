@@ -21,6 +21,9 @@ public:
   void run(short gx, short gy, short gx2, short gy2);
   void runSlalom(short gx, short gy, short gx2, short gy2);
   void runSlalomFaster(short gx, short gy, short gx2, short gy2);
+  // 走行モードmode(4・5・8)が走る経路を、Flashに保存した迷路の上にシリアルで表示する。
+  // モータは動かさない。modeが最短走行のモードでなければfalse
+  bool pathShow(int mode);
 
 private:
   void runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max);

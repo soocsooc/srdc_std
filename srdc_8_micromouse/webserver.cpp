@@ -255,7 +255,7 @@ static String htmlGoalParameterSection(void)
   return html;
 }
 
-// 加減速パラメータ(直進・rotate())の入力欄のHTMLを返す
+// 加減速パラメータ(直進・rotate()・最短走行の直進)の入力欄のHTMLを返す
 static String htmlAccelParameterSection(void)
 {
   String html = R"HTML(<p><h2>Accel Parameter</h2></p>
@@ -265,6 +265,9 @@ static String htmlAccelParameterSection(void)
   html += R"HTML(</td></tr>
 <tr><th>Turn accel</th><td>)HTML";
   html += inputBox("turn_accel", String(g_run.turn_accel, 3));
+  html += R"HTML(</td></tr>
+<tr><th>Fast accel</th><td>)HTML";
+  html += inputBox("fast_accel", String(g_run.fast_accel, 3));
   html += R"HTML(</td></tr>
 </table>
 <br>
@@ -395,14 +398,15 @@ static String htmlParameterNotes(void)
 <li><b>SIDE Threshold(Slalom)</b>: モード3用の側壁判定しきい値。大きすぎると壁を見落とし、小さすぎると無い壁を認識して誤ったUターン等になる。</li>
 <li><b>TIRE_DIAMETER</b>: 実際より大きい値にすると走行距離を過小評価し、目標距離に届く前に止めるべき所を通り過ぎてオーバーラン気味になる。小さい値だと逆に手前で止まる(アンダーラン)。直進(モード5など)で狙った距離とのズレを見て補正する。</li>
 <li><b>TREAD_WIDTH</b>: 実際より大きい値にすると回転量を過小に見積もり、90°回りきる前に旋回を止めてしまう(曲がり不足)。小さい値だと曲がりすぎる(オーバーターン)。720°旋回(モード2)で向きのズレを見て補正する。スラロームの旋回角もこの値で決まる。</li>
-<li><b>Search accel</b>: 直進の加減速の急さ。大きいほど短い区間でも最高速に届きやすいが、急すぎるとスリップ・脱調しやすい。小さいと滑らかだが、短い区間では目標速度に届く前に距離を使い切り実効速度が落ちる。</li>
+<li><b>Search accel</b>: 直進の加減速の急さ(最短走行でも曲がり角・ゴールの前後の半区画はこの値)。大きいほど短い区間でも最高速に届きやすいが、急すぎるとスリップ・脱調しやすい。小さいと滑らかだが、短い区間では目標速度に届く前に距離を使い切り実効速度が落ちる。</li>
 <li><b>Turn accel</b>: <code>rotate()</code>(その場超信地旋回)の加減速の急さ。大きいほど短時間で回れるが、急だと機体が振られる/脱調しやすい。小さいとゆっくり確実だが旋回に時間がかかる。</li>
+<li><b>Fast accel</b>: 最短走行(モード4・5・8)で複数区画をまとめて走る直進の加減速の急さ。大きいほど最高速に早く届き、カーブ手前の減速も短くて済むが、急すぎるとスリップ・脱調しやすい。経路の時間の見積もりにも使う。</li>
 <li><b>Slalom speed</b>: スラローム旋回中の並進速度(外輪の基準速度)。旋回の軌跡は速度によらないので、変えても曲がる位置は変わらない。速いほど遠心力でスリップしやすい。</li>
 <li><b>Slalom inner ratio</b>: 旋回の中央で内輪をSlalom speedの何倍まで落とすか(0〜0.9)。小さいほど小回りになり、張り出し(Slalom offset)が小さくなる。0でほぼ内輪を軸にした旋回。</li>
 <li><b>Slalom outer gain</b>: 旋回の中央で外輪をSlalom speedの何倍増しにするか(0〜1.0)。上げると同じ小回りのまま旋回が速く終わるが、外輪が速くなる分スリップしやすい。</li>
 <li><b>Slalom ramp len</b>: 旋回の入口・出口で、外輪がこの距離[mm]を走る間に内輪を徐々に落とす/戻す。短いほど張り出しが小さいが、急に曲がり始めるため姿勢が乱れやすい。</li>
 <li><b>Slalom offset(計算値)</b>: 上の3つから計算した、区画中心から旋回の開始・終了点までの距離。区画境界から(90 − この値)mm直進してから曲がる。90を超えると区画内に収まらない。</li>
-<li><b>Search speed</b>: 迷路探索時の巡航速度。大きいほど探索は速いが、壁センサの読み取りや姿勢制御が追いつかず衝突・誤判定のリスクが増える。モード4の旋回前後とモード2の探索では、半区画で止まり切れる速度(Search accel 1.5で約520mm/s)に自動で抑えられる。</li>
+<li><b>Search speed</b>: 迷路探索時の巡航速度。大きいほど探索は速いが、壁センサの読み取りや姿勢制御が追いつかず衝突・誤判定のリスクが増える。モード4の旋回前後とモード2の探索では、半区画で止まり切れる速度(Search accel 1.0では約425mm/s)に自動で抑えられる。</li>
 <li><b>max speed</b>: 最短走行(モード4・5)で直線区間を走る最高速度。モード8は代わりにmax speed fasterを使う。大きいほどタイムは縮むが、その分加速に必要な距離や、次のカーブ手前での減速が間に合うかの余裕が減る。</li>
 <li><b>Uturn back len</b> / <b>Wall return len</b> / <b>Uturn speed</b>: 行き止まりUターン(90度旋回→バック→前進×2)とモード2・3のスタート位置合わせでのバック距離・前進距離と速度。バックは壁に確実に当てるため前進より長くし、壁からの位置は前進距離で決まる。</li>
 </ul>

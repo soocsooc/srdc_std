@@ -60,6 +60,7 @@ static const t_param_entry param_table[] = {
   {"con_kp", PARAM_DOUBLE, &g_run.con_wall.kp, CON_WALL_KP_INIT, NO_CHECK},
   {"search_accel", PARAM_FLOAT, &g_run.search_accel, SEARCH_ACCEL_INIT, ACCEL_RANGE},
   {"turn_accel", PARAM_FLOAT, &g_run.turn_accel, TURN_ACCEL_INIT, ACCEL_RANGE},
+  {"fast_accel", PARAM_FLOAT, &g_run.fast_accel, FAST_ACCEL_INIT, ACCEL_RANGE},
   {"search_speed", PARAM_SHORT, &g_run.search_speed, SEARCH_SPEED_INIT, SPEED_RANGE},
   {"max_speed", PARAM_SHORT, &g_run.max_speed, MAX_SPEED_INIT, SPEED_RANGE},
   {"max_speed_faster", PARAM_SHORT, &g_run.max_speed_faster, MAX_SPEED_FASTER_INIT, SPEED_RANGE},
@@ -184,6 +185,14 @@ static void paramSerialExec(String line)
     g_adjust.modeListPrint();
     return;
   }
+  if (cmd.equals("map")) {
+    g_adjust.mapView();  // 調整モード11と同じ表示
+    return;
+  }
+  if (cmd.equals("path")) {
+    if (!g_fast.pathShow(args.toInt())) Serial.println("usage: path <4|5|8>");
+    return;
+  }
   if (cmd.equals("set")) {
     int sp2 = args.indexOf(' ');
     if (sp2 < 0) {
@@ -209,7 +218,7 @@ static void paramSerialExec(String line)
     buzzerDisable();
     return;
   }
-  Serial.println("commands: list | list_r | list_a | set <key> <value>");
+  Serial.println("commands: list | list_r | list_a | map | path <mode> | set <key> <value>");
 }
 
 // USBシリアルからのパラメータ設定コマンドを受け付ける(ブロックしない)

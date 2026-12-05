@@ -40,7 +40,8 @@ static float trapTime(float len, float v0, float v1, float vmax, float a)
 // v_maxは直進区間の最高速度[mm/s](設計メモ §11)
 static void costMake(bool slalom, short v_max_mm, t_path_cost * c)
 {
-  const float a = g_run.search_accel * 1000.0f;
+  const float a = g_run.search_accel * 1000.0f;     // 半区画の加減速(曲がり角・ゴールの前後)
+  const float a_fast = g_run.fast_accel * 1000.0f;  // 複数区画の直進
   const float v_stop = (float)g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる速度
   const float v_c = slalom ? (float)g_run.slalom_speed : v_stop;   // 直進区間の始めと終わりの速度
   const float v_max = (float)v_max_mm;
@@ -57,8 +58,8 @@ static void costMake(bool slalom, short v_max_mm, t_path_cost * c)
   c->straight[0] = 0;
   c->goal[0] = (uint32_t)(trapTime(HALF_SECTION, v_c, MIN_SPEED, v_c, a) + wait);
   for (int k = 1; k < MAZESIZE_MAX; k++) {
-    c->straight[k] = (uint32_t)trapTime(k * SECTION, v_c, v_c, v_max, a);
-    c->goal[k] = (uint32_t)(trapTime(k * SECTION, v_c, v_stop, v_max, a) +
+    c->straight[k] = (uint32_t)trapTime(k * SECTION, v_c, v_c, v_max, a_fast);
+    c->goal[k] = (uint32_t)(trapTime(k * SECTION, v_c, v_stop, v_max, a_fast) +
                             trapTime(HALF_SECTION, v_stop, MIN_SPEED, v_stop, a) + wait);
   }
   if (slalom) {
@@ -87,6 +88,68 @@ static bool fastPathPrepare(bool slalom, short v_max, short gx, short gy, short 
   }
   Serial.printf(
     "fast path (%s, max %d mm/s): turn %lu ms, est. %lu ms\r\n", slalom ? "slalom" : "pivot",
+    v_max, (unsigned long)(cost.turn / 1000), (unsigned long)(total_us / 1000));
+  g_map.fastPathPrint();
+  return true;
+}
+
+// pathShow()で区画に出す印。-1は経路外、0〜3は区画を出る向き(north〜west)、4はゴール
+static signed char path_mark[MAZESIZE_MAX][MAZESIZE_MAX];
+
+static const char * pathCell(int x, int y)
+{
+  static const char * const text[5] = {
+    "\x1b[32m^^", "\x1b[32m>>", "\x1b[32mvv", "\x1b[32m<<", "\x1b[36mGG"};
+  const signed char m = path_mark[x][y];
+  return (m < 0) ? nullptr : text[m];
+}
+
+bool FAST::pathShow(int mode)
+{
+  bool slalom;
+  short v_max;
+  switch (mode) {
+    case 4:
+      slalom = false;
+      v_max = g_run.max_speed;
+      break;
+    case 5:
+      slalom = true;
+      v_max = g_run.max_speed;
+      break;
+    case 8:
+      slalom = true;
+      v_max = g_run.max_speed_faster;
+      break;
+    default:
+      return false;
+  }
+
+  // 走行モードと同じく、保存した迷路のスタート区画から北向きで経路を作る
+  mapCopy();
+  g_map.positionInit();
+  t_path_cost cost;
+  uint32_t total_us;
+  costMake(slalom, v_max, &cost);
+  if (!g_map.fastPathMake(
+        g_map.goal_mx, g_map.goal_my, g_map.goal_mx2, g_map.goal_my2, cost, &total_us)) {
+    Serial.printf("mode %d: goal unreachable\r\n", mode);
+    return true;
+  }
+
+  memset(path_mark, -1, sizeof(path_mark));
+  int x = g_map.mypos.x, y = g_map.mypos.y;
+  for (int i = 0; i < g_map.fastPathLen(); i++) {
+    const t_global_direction d = g_map.fastPathDir(i);
+    path_mark[x][y] = (signed char)d;
+    x += (d == east) ? 1 : (d == west) ? -1 : 0;
+    y += (d == north) ? 1 : (d == south) ? -1 : 0;
+  }
+  path_mark[x][y] = 4;
+
+  g_adjust.mapDraw(pathCell);
+  Serial.printf(
+    "mode %d (%s, max %d mm/s): turn %lu ms, est. %lu ms\r\n", mode, slalom ? "slalom" : "pivot",
     v_max, (unsigned long)(cost.turn / 1000), (unsigned long)(total_us / 1000));
   g_map.fastPathPrint();
   return true;
@@ -133,7 +196,7 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
       case right:
         if (straight_count > 0) {
           g_run.straight(
-            straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed);
+            straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed, g_run.fast_accel);
           straight_count = 0;
         }
         ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
@@ -144,7 +207,7 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
       case left:
         if (straight_count > 0) {
           g_run.straight(
-            straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed);
+            straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed, g_run.fast_accel);
           straight_count = 0;
         }
         ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
@@ -163,7 +226,7 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
   }
   if (straight_count > 0) {
     g_run.straight(
-      straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed);
+      straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed, g_run.fast_accel);
   }
   // 復路の探索が最初の向きを未知の壁で決めないよう、入ったゴール区画の壁を記録する(設計メモ §11)
   g_map.wallSet(g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
@@ -226,7 +289,7 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
       case left:
         if (straight_count > 0) {
           g_run.straight(
-            straight_count * SECTION, g_run.speed, v_max, g_run.slalom_speed);
+            straight_count * SECTION, g_run.speed, v_max, g_run.slalom_speed, g_run.fast_accel);
           straight_count = 0;
         }
         // 側壁はゴール区画の記録と同じth_wall_slalomで判定する
@@ -238,7 +301,8 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
       case rear:
         // 既知の壁だけの経路では通常は起きない(設計メモ §11)
         if (straight_count > 0) {
-          g_run.straight(straight_count * SECTION, g_run.speed, v_max, stop_speed);
+          g_run.straight(
+            straight_count * SECTION, g_run.speed, v_max, stop_speed, g_run.fast_accel);
           straight_count = 0;
         }
         ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
@@ -257,7 +321,8 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
     g_map.axisUpdate();
   }
   if (straight_count > 0) {
-    g_run.straight(straight_count * SECTION, g_run.speed, v_max, stop_speed);
+    g_run.straight(
+      straight_count * SECTION, g_run.speed, v_max, stop_speed, g_run.fast_accel);
   }
   // ゴール区画の壁を記録する(run()と同じ、設計メモ §11)。側壁は復路のモード3と同じth_wall_slalomで判定
   const bool goal_wall_r = g_sensor.sen_r.value > g_sensor.sen_r.th_wall_slalom;

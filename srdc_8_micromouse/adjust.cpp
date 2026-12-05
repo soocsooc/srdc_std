@@ -219,11 +219,18 @@ static void mapViewHorizontal(int y, t_global_direction dir)
   Serial.printf("\r\n");
 }
 
-// Flashに保存した迷路の壁情報を読み込み、シリアルモニタに表示する。上が北、左下がスタート。
-// 色はmapWallColor()を参照。表示のためにg_mapの壁情報を保存した内容で上書きする
+// Flashに保存した迷路の壁情報を読み込み、シリアルモニタに表示する。
+// 表示のためにg_mapの壁情報を保存した内容で上書きする
 void ADJUST::mapView(void)
 {
   mapCopy();
+  mapDraw();
+}
+
+// g_mapの壁情報をシリアルモニタに表示する。上が北、左下がスタート。色はmapWallColor()を参照。
+// cellがnullptrでなければ、各区画の中にcell(x,y)が返す2文字(色の制御文字を含んでよい)を出す
+void ADJUST::mapDraw(const char * (*cell)(int x, int y))
+{
   Serial.printf("\x1b[2J\x1b[0;0H");
   Serial.printf("maze %dx%d  goal (%d,%d)", g_map.maze_x, g_map.maze_y, g_map.goal_mx, g_map.goal_my);
   if (g_map.goal_mx2 >= 0) Serial.printf("-(%d,%d)", g_map.goal_mx2, g_map.goal_my2);
@@ -235,7 +242,9 @@ void ADJUST::mapView(void)
     Serial.printf("%s%c", mapWallColor(w_west), (w_west == NOWALL) ? ' ' : '|');
     for (int x = 0; x < g_map.maze_x; x++) {
       const char w = g_map.wallDataGet(x, y, east);
-      Serial.printf("%s  %c", mapWallColor(w), (w == NOWALL) ? ' ' : '|');
+      const char * text = (cell != nullptr) ? cell(x, y) : nullptr;
+      Serial.printf(
+        "%s%s%c", (text != nullptr) ? text : "  ", mapWallColor(w), (w == NOWALL) ? ' ' : '|');
     }
     Serial.printf("\x1b[37m\r\n");
     mapViewHorizontal(y, south);

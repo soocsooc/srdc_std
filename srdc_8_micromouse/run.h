@@ -43,6 +43,7 @@ public:
   short max_speed_faster;  // モード8(runSlalomFaster())の直進の最高速度[mm/s]
   short slalom_speed;      // slalom()の旋回中の速度[mm/s](外輪の基準)
   float turn_accel;
+  float fast_accel;  // 最短走行で複数区画をまとめて走るstraight()の加速度[m/s^2]
   // slalom()の旋回の形(設計メモ §3)。内輪の最低速度比、外輪の増速率、fを0→1にする外輪の走行距離[mm]
   float slalom_inner_ratio;
   float slalom_outer_gain;
@@ -63,7 +64,8 @@ public:
   RUN();
   void interrupt(void);
   void counterClear(void);
-  void straight(int len, int init_speed, int max_sp, int finish_speed);
+  // accは加減速の加速度[m/s^2]。0ならsearch_accel
+  void straight(int len, int init_speed, int max_sp, int finish_speed, float acc = 0.0f);
   void accelerate(int len, int finish_speed);
   void oneStep(int len, int init_speed);
   void decelerate(int len, float init_speed);
