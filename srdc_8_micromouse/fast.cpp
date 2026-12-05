@@ -40,7 +40,8 @@ static float trapTime(float len, float v0, float v1, float vmax, float a)
 // v_maxは直進区間の最高速度[mm/s](設計メモ §11)
 static void costMake(bool slalom, short v_max_mm, t_path_cost * c)
 {
-  const float a = g_run.search_accel * 1000.0f;
+  const float a = g_run.search_accel * 1000.0f;     // 半区画の加減速(曲がり角・ゴールの前後)
+  const float a_fast = g_run.fast_accel * 1000.0f;  // 複数区画の直進
   const float v_stop = (float)g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる速度
   const float v_c = slalom ? (float)g_run.slalom_speed : v_stop;   // 直進区間の始めと終わりの速度
   const float v_max = (float)v_max_mm;
@@ -57,8 +58,8 @@ static void costMake(bool slalom, short v_max_mm, t_path_cost * c)
   c->straight[0] = 0;
   c->goal[0] = (uint32_t)(trapTime(HALF_SECTION, v_c, MIN_SPEED, v_c, a) + wait);
   for (int k = 1; k < MAZESIZE_MAX; k++) {
-    c->straight[k] = (uint32_t)trapTime(k * SECTION, v_c, v_c, v_max, a);
-    c->goal[k] = (uint32_t)(trapTime(k * SECTION, v_c, v_stop, v_max, a) +
+    c->straight[k] = (uint32_t)trapTime(k * SECTION, v_c, v_c, v_max, a_fast);
+    c->goal[k] = (uint32_t)(trapTime(k * SECTION, v_c, v_stop, v_max, a_fast) +
                             trapTime(HALF_SECTION, v_stop, MIN_SPEED, v_stop, a) + wait);
   }
   if (slalom) {
@@ -133,7 +134,7 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
       case right:
         if (straight_count > 0) {
           g_run.straight(
-            straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed);
+            straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed, g_run.fast_accel);
           straight_count = 0;
         }
         ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
@@ -144,7 +145,7 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
       case left:
         if (straight_count > 0) {
           g_run.straight(
-            straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed);
+            straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed, g_run.fast_accel);
           straight_count = 0;
         }
         ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
@@ -163,7 +164,7 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
   }
   if (straight_count > 0) {
     g_run.straight(
-      straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed);
+      straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed, g_run.fast_accel);
   }
   // 復路の探索が最初の向きを未知の壁で決めないよう、入ったゴール区画の壁を記録する(設計メモ §11)
   g_map.wallSet(g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
@@ -226,7 +227,7 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
       case left:
         if (straight_count > 0) {
           g_run.straight(
-            straight_count * SECTION, g_run.speed, v_max, g_run.slalom_speed);
+            straight_count * SECTION, g_run.speed, v_max, g_run.slalom_speed, g_run.fast_accel);
           straight_count = 0;
         }
         // 側壁はゴール区画の記録と同じth_wall_slalomで判定する
@@ -238,7 +239,8 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
       case rear:
         // 既知の壁だけの経路では通常は起きない(設計メモ §11)
         if (straight_count > 0) {
-          g_run.straight(straight_count * SECTION, g_run.speed, v_max, stop_speed);
+          g_run.straight(
+            straight_count * SECTION, g_run.speed, v_max, stop_speed, g_run.fast_accel);
           straight_count = 0;
         }
         ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
@@ -257,7 +259,8 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
     g_map.axisUpdate();
   }
   if (straight_count > 0) {
-    g_run.straight(straight_count * SECTION, g_run.speed, v_max, stop_speed);
+    g_run.straight(
+      straight_count * SECTION, g_run.speed, v_max, stop_speed, g_run.fast_accel);
   }
   // ゴール区画の壁を記録する(run()と同じ、設計メモ §11)。側壁は復路のモード3と同じth_wall_slalomで判定
   const bool goal_wall_r = g_sensor.sen_r.value > g_sensor.sen_r.th_wall_slalom;

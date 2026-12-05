@@ -60,6 +60,7 @@ static const t_param_entry param_table[] = {
   {"con_kp", PARAM_DOUBLE, &g_run.con_wall.kp, CON_WALL_KP_INIT, NO_CHECK},
   {"search_accel", PARAM_FLOAT, &g_run.search_accel, SEARCH_ACCEL_INIT, ACCEL_RANGE},
   {"turn_accel", PARAM_FLOAT, &g_run.turn_accel, TURN_ACCEL_INIT, ACCEL_RANGE},
+  {"fast_accel", PARAM_FLOAT, &g_run.fast_accel, FAST_ACCEL_INIT, ACCEL_RANGE},
   {"search_speed", PARAM_SHORT, &g_run.search_speed, SEARCH_SPEED_INIT, SPEED_RANGE},
   {"max_speed", PARAM_SHORT, &g_run.max_speed, MAX_SPEED_INIT, SPEED_RANGE},
   {"max_speed_faster", PARAM_SHORT, &g_run.max_speed_faster, MAX_SPEED_FASTER_INIT, SPEED_RANGE},

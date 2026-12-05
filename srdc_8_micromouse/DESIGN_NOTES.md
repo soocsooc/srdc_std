@@ -169,12 +169,13 @@
 | 重み | モード 4 `run()` | モード 5 `runSlalom()` |
 | --- | --- | --- |
 | 区間の始めと終わりの速度 v_c | `stoppableSpeed(HALF_SECTION)` | `slalom_speed` |
-| k 区画直進 | k×`SECTION` を v_c → `max_speed` → v_c | 同左 |
+| k 区画直進 | k×`SECTION` を v_c → `max_speed` → v_c（加速度は `fast_accel`） | 同左 |
 | 90° 旋回 | 半区画で v_c から停止 ＋ 待ち ＋ 超信地 90° ＋ 半区画で v_c まで加速 | `SECTION / slalom_speed`（`slalomCell()` の近似） |
 | 超信地旋回 | 片輪の `tread_width`×π/4×回数 を `turn_accel` で加減速（上限 `search_speed`）＋ 待ち | 走り出すときの向き合わせだけ同左 |
-| ゴール | k 区画を v_c → `stoppableSpeed(HALF_SECTION)` ＋ 半区画で停止 ＋ 待ち | 同左 |
+| ゴール | k 区画を v_c → `stoppableSpeed(HALF_SECTION)`（加速度は `fast_accel`）＋ 半区画で停止 ＋ 待ち | 同左 |
 
 - 待ちは `stop()` の `STOP_WAIT_MS`（300ms）です
+- 最短走行で複数区画をまとめて走る `straight()` は `fast_accel` で加減速します。曲がり角とゴールの前後の半区画（`accelerate()`・`decelerate()`）は探索と同じ `search_accel` です。v_c を決める `stoppableSpeed()` が `search_accel` で計算しているので、半区画の減速もそれに合わせます。重みも同じ分け方で計算します
 - モード 5 の旋回は、旋回中の減速や軌跡の長さを無視して、区画を `slalom_speed` で走るとみなしています
 - 時間が同じ経路が複数あるときは、先に確定した方を選びます。旋回の少ない経路は時間でも有利なので、別の優先度は付けていません
 - 走り出すときに Serial へ `fast path (pivot|slalom): turn … ms, est. … ms` と経路の列（`NNNEEE` など）を出します。推定時間は実測と比べる目安です
@@ -184,7 +185,7 @@
 
 - パラメータ表：`Flash.cpp` の `param_table` が全パラメータのキー・型・格納先・初期値・範囲を持ちます。初期化・保存・読み込み・Web の保存・USB シリアルの `set` は、すべてこの表を順にたどって処理します。パラメータを追加するときは、この表に 1 行足します
 - 読み込み：まず全パラメータを初期値にし、`/parameters.txt` にあるキーだけ上書きします。キーがない古いファイルでも、新しいパラメータは初期値で動きます。未知のキー（削除したパラメータ）は読み飛ばします。範囲外の値は初期値に戻します
-- 速度・加速度の妥当性チェック：`search_speed`・`max_speed`・`max_speed_faster`・`slalom_speed`・`uturn_speed` は `MIN_SPEED` 以上 `SPEED_SANITY_MAX`（3000）以下、`search_accel`・`turn_accel` は 0 より大きく `ACCEL_SANITY_MAX`（100）以下でなければ初期値に戻します。Web UI で試しに小さい値を保存すると、電源を切っても残り、気づかないうちに遅い状態が続くためです
+- 速度・加速度の妥当性チェック：`search_speed`・`max_speed`・`max_speed_faster`・`slalom_speed`・`uturn_speed` は `MIN_SPEED` 以上 `SPEED_SANITY_MAX`（3000）以下、`search_accel`・`turn_accel`・`fast_accel` は 0 より大きく `ACCEL_SANITY_MAX`（100）以下でなければ初期値に戻します。Web UI で試しに小さい値を保存すると、電源を切っても残り、気づかないうちに遅い状態が続くためです
 - タイヤ径・トレッド幅のチェック：`tire_d` は 20〜100mm、`tread_w` は 50〜200mm の外なら初期値に戻します。空欄や打ち間違いで 0 が入ると、1 パルスの距離や旋回角の計算で 0 で割るためです
 - 走行中の保存の拒否：モードを実行している間（`g_mode_running`）は、Web の保存（`/get`）を断ります。保存の処理は割り込みを止め、迷路の大きさが変われば迷路情報も消すので、走行中に行うと機体が止まったり位置がずれたりします。調整メニューにいる間は保存できます
 - センサの倍率：REF・しきい値は「ベース値」として保存し、判定には「ベース値 × `sen_ratio` ÷ 100」を使います（`SENSOR::applyRatio()`）。会場でセンサの感度が変わったとき、倍率 1 つで全部を合わせられます。練習場と会場で同じ置き方をしてセンサ値を読み、その比を `Sensor ratio` に入れます

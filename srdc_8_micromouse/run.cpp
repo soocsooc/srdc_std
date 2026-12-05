@@ -124,15 +124,16 @@ void RUN::stop(void)
 }
 
 // init_speedからmax_spまで加速して直進し、残りの距離が制動距離を切ったらfinish_speedまで減速する。
-// finish_speedがMIN_SPEEDなら止まり、それ以外は等速のまま終える
-void RUN::straight(int len, int init_speed, int max_sp, int finish_speed)
+// finish_speedがMIN_SPEEDなら止まり、それ以外は等速のまま終える。accが0ならsearch_accelで加減速する
+void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float acc)
 {
   int obj_step;
+  if (acc <= 0.0f) acc = search_accel;
 
   // 走行パラメータを設定してから割り込み制御を開始
   controlInterruptStop();
   upper_speed_limit = (double)max_sp;
-  accel = (double)search_accel;
+  accel = (double)acc;
 
   if (init_speed < MIN_SPEED) {
     speed = (double)MIN_SPEED;
@@ -161,7 +162,7 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed)
     }
   }
 
-  accel = -1.0 * search_accel;
+  accel = -1.0 * acc;
 
   while (1) {
     stepGet();
