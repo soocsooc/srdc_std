@@ -502,14 +502,15 @@ void RUN::slalom(t_local_direction dir, float angle)
 // 区画境界から次の区画境界までを1動作で90度曲がる(設計メモ §3)
 void RUN::slalomCell(t_local_direction dir, bool show_phase)
 {
-  const int pre = max(0, (int)(HALF_SECTION - slalom_offset + 0.5f));
+  const int base = (int)(HALF_SECTION - slalom_offset + 0.5f);
+  // 旋回の入口と出口の位置を合わせるため、前後の直進にslalom_entry_extraとslalom_exit_extraを足す(設計メモ §3)
+  const int pre = max(0, base + slalom_entry_extra);
   if (show_phase) ledSet(LED_PHASE_STRAIGHT);
   if (pre > 0) oneStep(pre, (int)speed);
   if (show_phase) ledSet(LED_PHASE_SLALOM);
   slalom(dir, 90);
   if (show_phase) ledSet(LED_PHASE_STRAIGHT);
-  // 出口の偏りを打ち消すため、旋回後の直進にslalom_exit_extraを足す(設計メモ §3)
-  const int post = max(0, pre + slalom_exit_extra);
+  const int post = max(0, base + slalom_exit_extra);
   if (post > 0) oneStep(post, (int)speed);
 }
 

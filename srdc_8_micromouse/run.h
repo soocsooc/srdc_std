@@ -60,6 +60,8 @@ public:
   float tread_width;
   // スラロームの旋回角の計算に使うトレッド幅[mm]。0ならtread_widthを使う(設計メモ §3)
   float slalom_tread_width;
+  // slalomCell()の旋回前の直進(HALF_SECTION − slalom_offset)に足す距離[mm]。曲がり始めが手前のとき正にする(設計メモ §3)
+  short slalom_entry_extra;
   // slalomCell()の旋回後の直進(HALF_SECTION − slalom_offset)に足す距離[mm]。出口が手前に偏るとき正にする(設計メモ §3)
   short slalom_exit_extra;
   float pulse;

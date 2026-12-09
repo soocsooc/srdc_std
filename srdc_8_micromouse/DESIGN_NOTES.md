@@ -49,7 +49,9 @@
 
 ### 区画境界から次の区画境界まで
 
-`slalomCell(dir)` は `oneStep(HALF_SECTION − slalom_offset)` → `slalom(dir, 90)` → `oneStep(HALF_SECTION − slalom_offset ＋ slalom_exit_extra)` を 1 動作にしています。区画中心の前後 `slalom_offset` で旋回します。呼ぶ側は区画境界で呼ぶだけでよく、連続旋回や U 字も続けて呼べば済みます。先読みや特別扱いは要りません。
+`slalomCell(dir)` は `oneStep(HALF_SECTION − slalom_offset ＋ slalom_entry_extra)` → `slalom(dir, 90)` → `oneStep(HALF_SECTION − slalom_offset ＋ slalom_exit_extra)` を 1 動作にしています。区画中心の前後 `slalom_offset` で旋回します。呼ぶ側は区画境界で呼ぶだけでよく、連続旋回や U 字も続けて呼べば済みます。先読みや特別扱いは要りません。
+
+`slalom_entry_extra`（既定 0mm）は旋回前の直進へ足す距離で、曲がり始める位置を前後に動かします。旋回が区画境界より手前で始まって内側に寄るときは正に、奥で始まって外側に膨らむときは負にします。調整モード 9 で、旋回の入口の位置を見て合わせます。
 
 `slalom_exit_extra`（既定 0mm）はスラロームの出口の偏りを打ち消すために旋回後の直進へ足す距離です。sim（gui_sim）では、内輪のパルスの周期の変更が次のパルスまで遅れるため、出口が毎回 2〜4mm 手前になります。スラロームが続くと、この偏りが次の旋回の入口の遅れとしてたまり、出口の横ずれに変わって壁に当たることがあります。sim の乱数迷路 200 個では、2mm にするとモード 5（モード 4 の後）の成功が 196 から 200 に増えましたが、モード 3 は 200 から 198 に減りました。4mm 以上では、どちらも悪くなりました。実機の偏りはまだ測っていないので既定は 0 にしてあります。調整モード 7・9 で出口の位置を測り、手前に偏っていればその分だけ正にします。
 

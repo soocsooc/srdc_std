@@ -108,8 +108,12 @@
 #define SLALOM_OUTER_GAIN_INIT 0.2
 #define SLALOM_RAMP_LEN_INIT 30.0
 
+// slalomCell()の旋回前の直進に足す距離[mm]。正にすると曲がり始める位置が前へ出る。旋回が区画境界より
+// 手前で始まり、内側に寄るとき正にする。0なら旋回前の直進はHALF_SECTION − slalom_offset(設計メモ §3)
+#define SLALOM_ENTRY_EXTRA_INIT 0
+
 // slalomCell()の旋回後の直進に足す距離[mm]。スラロームの出口が手前に偏るとき、その分だけ正にする。
-// 0なら旋回の前後で同じ距離。シミュレータ(gui_sim)では2mmで出口の偏りが打ち消された(設計メモ §3)
+// 0なら旋回後の直進はHALF_SECTION − slalom_offset。シミュレータ(gui_sim)では2mmで出口の偏りが打ち消された(設計メモ §3)
 #define SLALOM_EXIT_EXTRA_INIT 0
 
 // ---- 壁に当てる動作 ----
@@ -195,6 +199,8 @@
 #define SLALOM_INNER_RATIO_MAX 0.9
 #define SLALOM_OUTER_GAIN_MAX 1.0
 #define SLALOM_RAMP_LEN_MAX 150.0
+#define SLALOM_ENTRY_EXTRA_MIN -20
+#define SLALOM_ENTRY_EXTRA_MAX 30
 #define SLALOM_EXIT_EXTRA_MIN -20
 #define SLALOM_EXIT_EXTRA_MAX 30
 
