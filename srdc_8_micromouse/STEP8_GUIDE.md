@@ -380,25 +380,25 @@ Web ページの最下部にも同じ内容を表示しています。
 | `PULSE_PER_REV` | 400 | モータ 1 回転あたりのパルス数 |
 | `REF_SEN_R_INIT`／`REF_SEN_L_INIT` | 308／384 | 横センサの目標値 |
 | `TH_SEN_R_INIT`／`TH_SEN_L_INIT` | 101／130 | 横センサの壁ありなしのしきい値 |
-| `TH_SEN_F_INIT` | 102 | 前センサの壁ありなしのしきい値 |
-| `SEN_F_WALL_INIT`／`SEN_F_NOWALL_INIT` | 380／28 | 調整モード 10 の測定値（記録用） |
-| `TH_SEN_F_APPROACH_INIT` | 280 | モード 2 の到達しきい値（前センサの値）。旧ゲインの値から見積もった値なので測り直す |
-| `TH_SEN_F_APPROACH_SLALOM_INIT` | 160 | モード 3 の到達しきい値（前センサの値） |
+| `TH_SEN_F_INIT` | 164 | 前センサの壁ありなしのしきい値 |
+| `SEN_F_WALL_INIT`／`SEN_F_NOWALL_INIT` | 301／27 | 調整モード 10 の測定値（記録用） |
+| `TH_SEN_F_APPROACH_INIT` | 285 | モード 2 の到達しきい値（前センサの値） |
+| `TH_SEN_F_APPROACH_SLALOM_INIT` | 285 | モード 3 の到達しきい値（前センサの値） |
 | （`th_sen_r/l_slalom` の初期値） | `TH_SEN_R/L_INIT` と同じ | モード 3 の側壁しきい値 |
 | `SEN_RATIO_INIT` | 100 | センサのベース値に掛ける倍率 [%] |
 | `MAZESIZE_X/Y_INIT` | 4／8 | 迷路の大きさ [区画] |
 | `GOAL_X/Y_INIT`／`GOAL_X2/Y2_INIT` | 0, 7／0, 7 | ゴール区画（対角 2 座標） |
 | `CON_WALL_KP_INIT` | 0.5 | 壁の PD 制御の比例ゲイン |
-| `CON_WALL_KD_INIT` | 0.0 | 壁の PD 制御の微分ゲイン（0 なら P 制御と同じ） |
+| `CON_WALL_KD_INIT` | 1.0 | 壁の PD 制御の微分ゲイン（0 なら P 制御と同じ） |
 | `SEARCH_ACCEL_INIT` | 1.0 | 直進の加速度 [m/s²] |
 | `TURN_ACCEL_INIT` | 1.0 | `rotate()` の加速度 [m/s²] |
 | `FAST_ACCEL_INIT` | 2.5 | 最短走行で複数区画をまとめて走る直進の加速度 [m/s²] |
 | `SEARCH_SPEED_INIT` | 400 | 探索速度 [mm/s] |
 | `MAX_SPEED_INIT` | 1000 | 最短走行の最高速度 [mm/s] |
 | `MAX_SPEED_FASTER_INIT` | 1500 | モード 8 の最短走行の最高速度 [mm/s] |
-| `SLALOM_SPEED_INIT` | 500 | スラローム旋回中の速度 [mm/s] |
-| `SLALOM_INNER_RATIO_INIT`／`SLALOM_OUTER_GAIN_INIT`／`SLALOM_RAMP_LEN_INIT` | 0.2／0.2／30 | スラロームの形（`SLALOM_TREAD_WIDTH_INIT` の 95mm で張り出しは約 81mm） |
-| `SLALOM_TREAD_WIDTH_INIT` | 95（実機で合わせた値） | スラロームの旋回角に使うトレッド幅 [mm]。0 なら `tread_w` と同じ値を使う |
+| `SLALOM_SPEED_INIT` | 550 | スラローム旋回中の速度 [mm/s] |
+| `SLALOM_INNER_RATIO_INIT`／`SLALOM_OUTER_GAIN_INIT`／`SLALOM_RAMP_LEN_INIT` | 0.2／0.2／30 | スラロームの形（`SLALOM_TREAD_WIDTH_INIT` の 96mm で張り出しは約 82mm） |
+| `SLALOM_TREAD_WIDTH_INIT` | 96（実機で合わせた値） | スラロームの旋回角に使うトレッド幅 [mm]。0 なら `tread_w` と同じ値を使う |
 | `UTURN_BACK_LEN_INIT`／`WALL_RETURN_LEN_INIT`／`UTURN_SPEED_INIT` | 60／40／100 | 壁に当てるバックの距離・戻る前進の距離 [mm]・速度 [mm/s] |
 | `BATT_MIN` | 10000 | 低電圧の警告を出す電圧 [mV] |
 | `MIN_SPEED` | 30 | 最低速度 [mm/s] |

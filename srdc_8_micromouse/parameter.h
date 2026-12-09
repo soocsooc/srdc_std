@@ -42,10 +42,9 @@
 #define SEN_RATIO_INIT 100
 
 // 区画境界(機体の中心を境界線に合わせる)で測った前センサ値。次の区画の奥の壁(174mm先)あり/なし(設計メモ §7)。
-// 下の値は見積もり。旧ゲインの調整モード8のログ(境界で約335、2区画先の壁だけで約47)に、区画中心で測った
-// 前センサ値の変化の比(86→73、約0.85倍)を掛けた。調整モード10で測り直すこと
-#define SEN_F_WALL_INIT 380
-#define SEN_F_NOWALL_INIT 28
+// 実機の調整モード10で測った値
+#define SEN_F_WALL_INIT 301
+#define SEN_F_NOWALL_INIT 27
 
 // 機体が左右の中央にあるときの横センサ値。壁制御の目標値。区画中心では光が柱に当たるので、
 // 前後にずらして光が壁に当たる位置で測る(設計メモ §14)
@@ -55,17 +54,15 @@
 // 壁があると判断する閾値
 #define TH_SEN_R_INIT 101
 #define TH_SEN_L_INIT 130
-// 前センサは区画境界で判定する。境界で前壁(174mm先)が約285、2区画先の壁(354mm先)だけなら約40と見積もられる
-// (上のSEN_F_WALL/NOWALL_INIT)ので、その間で見落としにくい低めの値にした。調整モード10で測ると、
-// 壁あり/なしの平均で上書きされる(設計メモ §7)
+// 前センサは区画境界で判定する。上のSEN_F_WALL/NOWALL_INIT(境界で前壁301、2区画先の壁だけなら27)の平均。
+// 調整モード10で測ると、壁あり/なしの平均で上書きされる(設計メモ §7)
 #define TH_SEN_F_INIT 164
 
 // 走行中に前壁が近づいたと判断する前センサの閾値(設計メモ §4)
 // モード2用とモード3用。速度が違うため別の値にしてある
-// 区画境界で前壁(174mm先)を見たときの値。旧ゲインの調整モード8のログで測った330に、前センサ値の変化の比
-// (約0.85倍)を掛けて見積もった。調整モード8で測り直すこと
-#define TH_SEN_F_APPROACH_INIT 272
-#define TH_SEN_F_APPROACH_SLALOM_INIT 272
+// 実機で合わせた値。区画境界で前壁を見たときの値(SEN_F_WALL_INITの301)より少し小さい
+#define TH_SEN_F_APPROACH_INIT 285
+#define TH_SEN_F_APPROACH_SLALOM_INIT 285
 
 // モード3の横壁の閾値(th_sen_r/l_slalom)の初期値はTH_SEN_R/L_INITと同じ(設計メモ §5)
 
@@ -79,13 +76,13 @@
 
 // スラロームの旋回角の計算に使うトレッド幅[mm]。0ならTREAD_WIDTHと同じ値を使う。曲がりながら走るときの
 // 実際のトレッド幅は超信地旋回のときと違うことがあるので別に持つ。旋回の終わりで曲がりすぎるなら小さくする(設計メモ §3)
-// 95は実機で合わせた値
-#define SLALOM_TREAD_WIDTH_INIT 95
+// 96は実機で合わせた値
+#define SLALOM_TREAD_WIDTH_INIT 96
 
 #define CON_WALL_KP_INIT 0.5  // 壁制御の比例ゲイン
 // 壁制御の微分ゲイン。kd / kp は「何mm先の誤差を見越して補正するか」にあたる(STEP8_GUIDE.md §6)。
-// 0ならP制御と同じ。シミュレータ(gui_sim)では、15以上で蛇行が増えた
-#define CON_WALL_KD_INIT 0.0
+// 0ならP制御と同じ。1は実機で合わせた値。シミュレータ(gui_sim)では、15以上で蛇行が増えた
+#define CON_WALL_KD_INIT 1.0
 #define CON_WALL_D_WINDOW_MS 60  // D項で誤差の差をとる間隔[ms]
 #define CON_WALL_D_HOLD_MM 20     // 制御に使う壁が変わってからD項を止めておく距離[mm]
 
@@ -101,12 +98,12 @@
 // ---- スラローム ----
 
 // スラロームの旋回中の速度[mm/s](外輪の基準)。旋回の軌跡は速度によらない(設計メモ §3)
-#define SLALOM_SPEED_INIT 500
+#define SLALOM_SPEED_INIT 550
 
 // スラロームの旋回の形(設計メモ §3)
 // 外輪 = 速度×(1 + OUTER_GAIN×f)、内輪 = 速度×(1 − (1 − INNER_RATIO)×f)
 // fは旋回の強さ。外輪がRAMP_LEN[mm]走る間にfを0→1へ上げ、旋回の終わりに同じ距離で1→0へ下げる
-// 下の値(SLALOM_TREAD_WIDTH_INITの95mm)では、一定区間の旋回半径は約67mm、張り出しは約81mm(設計メモ §3)
+// 下の値(SLALOM_TREAD_WIDTH_INITの96mm)では、一定区間の旋回半径は約67mm、張り出しは約82mm(設計メモ §3)
 #define SLALOM_INNER_RATIO_INIT 0.2
 #define SLALOM_OUTER_GAIN_INIT 0.2
 #define SLALOM_RAMP_LEN_INIT 30.0
