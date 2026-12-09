@@ -61,7 +61,7 @@ void RUN::interrupt(void)
       con_wall.error = 2.0 * (error_r - error_l);
     }
     // D項: CON_WALL_D_WINDOW_MS前の誤差との差から変化率[1/s]を求める。センサは別のタスクが更新し、
-    // 1ms ごとの差では更新のずれで値が跳ねるため、間隔をあけて差をとる。
+    // 1msごとの差では更新のずれで値が跳ねるため、間隔をあけて差をとる。
     // 制御に使う壁が変わると誤差が段差で変わるので、そのときと壁制御の開始時は履歴を今の誤差で埋め直す。
     // 壁が見え始めた直後はセンサの値が横の動きと関係なく急に上がるため、CON_WALL_D_HOLD_MM走るまでD項を止める
     const int mode = (g_sensor.sen_r.is_control ? 1 : 0) | (g_sensor.sen_l.is_control ? 2 : 0);

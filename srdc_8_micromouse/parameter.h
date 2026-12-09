@@ -84,7 +84,7 @@
 // 0ならP制御と同じ。1は実機で合わせた値。シミュレータ(gui_sim)では、15以上で蛇行が増えた
 #define CON_WALL_KD_INIT 1.0
 #define CON_WALL_D_WINDOW_MS 60  // D項で誤差の差をとる間隔[ms]
-#define CON_WALL_D_HOLD_MM 20     // 制御に使う壁が変わってからD項を止めておく距離[mm]
+#define CON_WALL_D_HOLD_MM 20  // 制御に使う壁が変わってからD項を止めておく距離[mm]
 
 // ---- 速さと加減速 ----
 
