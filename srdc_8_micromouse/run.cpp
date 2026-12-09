@@ -508,7 +508,9 @@ void RUN::slalomCell(t_local_direction dir, bool show_phase)
   if (show_phase) ledSet(LED_PHASE_SLALOM);
   slalom(dir, 90);
   if (show_phase) ledSet(LED_PHASE_STRAIGHT);
-  if (pre > 0) oneStep(pre, (int)speed);
+  // 出口の偏りを打ち消すため、旋回後の直進にslalom_exit_extraを足す(設計メモ §3)
+  const int post = max(0, pre + slalom_exit_extra);
+  if (post > 0) oneStep(post, (int)speed);
 }
 
 // スラロームの形のパラメータを範囲内に収め、90度旋回の張り出しslalom_offsetを、slalomProfile()の

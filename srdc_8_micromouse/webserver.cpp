@@ -299,6 +299,9 @@ static String htmlSlalomParameterSection(void)
 <tr><th>Slalom tread width</th><td>)HTML";
   html += inputBox("slalom_tread_w", String(g_run.slalom_tread_width, 2));
   html += R"HTML(mm(0ならtread_w)</td></tr>
+<tr><th>Slalom exit extra</th><td>)HTML";
+  html += inputBox("slalom_exit_extra", String(g_run.slalom_exit_extra));
+  html += R"HTML(mm</td></tr>
 <tr><th>Slalom offset(計算値)</th><td>)HTML";
   html += String(g_run.slalom_offset, 1);
   html += R"HTML(mm</td></tr>
@@ -408,6 +411,7 @@ static String htmlParameterNotes(void)
 <li><b>Slalom speed</b>: スラローム旋回中の並進速度(外輪の基準速度)。旋回の軌跡は速度によらないので、変えても曲がる位置は変わらない。速いほど遠心力でスリップしやすい。</li>
 <li><b>Slalom inner ratio</b>: 旋回の中央で内輪をSlalom speedの何倍まで落とすか(0〜0.9)。小さいほど小回りになり、張り出し(Slalom offset)が小さくなる。0でほぼ内輪を軸にした旋回。</li>
 <li><b>Slalom outer gain</b>: 旋回の中央で外輪をSlalom speedの何倍増しにするか(0〜1.0)。上げると同じ小回りのまま旋回が速く終わるが、外輪が速くなる分スリップしやすい。</li>
+<li><b>Slalom exit extra</b>: 旋回後の直進に足す距離[mm]。スラロームの出口が区画境界より手前に偏るとき、その分だけ正にする。続けて曲がるときのずれのたまり方が変わる。0なら旋回の前後で同じ距離。</li>
 <li><b>Slalom ramp len</b>: 旋回の入口・出口で、外輪がこの距離[mm]を走る間に内輪を徐々に落とす/戻す。短いほど張り出しが小さいが、急に曲がり始めるため姿勢が乱れやすい。</li>
 <li><b>Slalom offset(計算値)</b>: 上の3つから計算した、区画中心から旋回の開始・終了点までの距離。区画境界から(90 − この値)mm直進してから曲がる。90を超えると区画内に収まらない。</li>
 <li><b>Search speed</b>: 迷路探索時の巡航速度。大きいほど探索は速いが、壁センサの読み取りや姿勢制御が追いつかず衝突・誤判定のリスクが増える。モード4の旋回前後とモード2の探索では、半区画で止まり切れる速度(Search accel 1.0では約425mm/s)に自動で抑えられる。</li>

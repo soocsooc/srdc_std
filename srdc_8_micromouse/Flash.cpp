@@ -74,6 +74,8 @@ static const t_param_entry param_table[] = {
    SLALOM_RAMP_LEN_MAX},
   {"slalom_tread_w", PARAM_FLOAT, &g_run.slalom_tread_width, SLALOM_TREAD_WIDTH_INIT, 0.0f,
    SLALOM_TREAD_WIDTH_MAX},
+  {"slalom_exit_extra", PARAM_SHORT, &g_run.slalom_exit_extra, SLALOM_EXIT_EXTRA_INIT,
+   SLALOM_EXIT_EXTRA_MIN, SLALOM_EXIT_EXTRA_MAX},
   {"uturn_back_len", PARAM_SHORT, &g_run.uturn_back_len, UTURN_BACK_LEN_INIT, 1, SECTION},
   {"wall_return_len", PARAM_SHORT, &g_run.wall_return_len, WALL_RETURN_LEN_INIT, 1, SECTION},
   {"uturn_speed", PARAM_SHORT, &g_run.uturn_speed, UTURN_SPEED_INIT, SPEED_RANGE},
