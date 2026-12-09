@@ -234,10 +234,22 @@ void paramCommit(short old_maze_x, short old_maze_y)
   paramWrite();
 }
 
-// 全パラメータを「key value」形式でシリアルへ出力
-void paramPrint(void)
+// パラメータの分類。0はモードで変わらない値、1〜3は走行パラメータのセット(RUN_SET_* + 1)
+static int paramGroup(const t_param_entry & e)
+{
+  const char * p = (const char *)e.ptr;
+  for (int id = 0; id < RUN_SET_NUM; id++) {
+    const char * b = (const char *)&g_run.run_set[id];
+    if ((p >= b) && (p < b + sizeof(t_run_set))) return id + 1;
+  }
+  return 0;
+}
+
+// パラメータを「key value」形式でシリアルへ出力する。groupが0〜3ならその分類だけ、負なら全部
+void paramPrint(int group)
 {
   for (int i = 0; i < PARAM_COUNT; i++) {
+    if ((group >= 0) && (paramGroup(param_table[i]) != group)) continue;
     Serial.printf("%s %s\r\n", param_table[i].key, paramFormat(param_table[i]).c_str());
   }
 }
@@ -252,7 +264,13 @@ static void paramSerialExec(String line)
   args.trim();
 
   if (cmd.equals("list")) {
-    paramPrint();
+    if (args.length() == 0) {
+      paramPrint();
+    } else if ((args.length() == 1) && (args[0] >= '0') && (args[0] <= '0' + RUN_SET_NUM)) {
+      paramPrint(args[0] - '0');
+    } else {
+      Serial.println("usage: list [0(common)|1(search)|2(fast)|3(faster)]");
+    }
     return;
   }
   if (cmd.equals("list_r")) {
@@ -296,7 +314,7 @@ static void paramSerialExec(String line)
     buzzerDisable();
     return;
   }
-  Serial.println("commands: list | list_r | list_a | map | path <mode> | set <key> <value>");
+  Serial.println("commands: list [group] | list_r | list_a | map | path <mode> | set <key> <value>");
 }
 
 // USBシリアルからのパラメータ設定コマンドを受け付ける(ブロックしない)
