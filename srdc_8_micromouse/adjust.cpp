@@ -173,7 +173,8 @@ void ADJUST::slalomTurnCheck(t_local_direction dir)
   delay(500);
   ledSet(LED_PHASE_STRAIGHT);
   g_run.startAccelerate(HALF_SECTION, g_run.search_speed);
-  g_run.oneStepDynamic(SECTION * 2, g_run.search_speed, g_sensor.th_approach_slalom);
+  g_run.oneStepDynamic(
+    SECTION * 2, g_run.search_speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN);
   g_run.slalomCell(dir, true);
   g_run.decelerate(HALF_SECTION, g_run.speed);
   motorDisable();

@@ -19,9 +19,9 @@
 // 前センサの値がthを超えるか、max_lenに達したら終えるoneStep()(設計メモ §4)。
 // debug_log=trueでログを出し、スイッチですぐstop()できる。中断したらtrueを返す。
 // 前センサの値で終えたかどうかはlastThReached()で分かる
-bool RUN::oneStepDynamic(int max_len, int init_speed, int th, bool debug_log)
+bool RUN::oneStepDynamic(int max_len, int init_speed, int th, bool debug_log, int extend_len)
 {
-  int obj_step;
+  int obj_step, extend_step;
   unsigned long last_log_ms = 0;
   bool aborted = false;
   th_reached = false;
@@ -35,6 +35,7 @@ bool RUN::oneStepDynamic(int max_len, int init_speed, int th, bool debug_log)
   dirSet(MOT_FORWARD, MOT_FORWARD);
   speedSet(speed, speed);
   obj_step = (int)((float)max_len * 2.0 / pulse);
+  extend_step = (int)((float)extend_len * 2.0 / pulse);
   controlInterruptStart();
 
   while (1) {
@@ -55,7 +56,10 @@ bool RUN::oneStepDynamic(int max_len, int init_speed, int th, bool debug_log)
       break;
     }
     if (step_lr > obj_step) {
-      break;  // 前壁がない区画などでは距離の上限で終える
+      // 前壁がない区画などでは距離の上限で終える。前壁が見えていれば、予定より後ろにいるので
+      // しきい値まで延長する(設計メモ §4)
+      const bool wall_ahead = f > g_sensor.sen_f.th_wall;
+      if (!wall_ahead || (step_lr > obj_step + extend_step)) break;
     }
     if (f > th) {
       th_reached = true;

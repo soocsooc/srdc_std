@@ -146,10 +146,17 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
     const t_local_direction local_dir = g_map.nextDirGet(gx, gy, gx2, gy2, &glob_nextdir);
     switch (local_dir) {
       case front:
-        g_run.oneStepDynamic(SECTION, cruise_speed, g_sensor.th_approach_slalom);
+        g_run.oneStepDynamic(
+          SECTION, cruise_speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN);
         break;
       case right:
       case left:
+        // スラロームが続くと距離だけで境界を決めるので、前壁が見えていてしきい値に届いていなければ
+        // しきい値まで進んで位置を合わせてから曲がる(設計メモ §4)
+        if (g_sensor.sen_f.is_wall && (g_sensor.sen_f.value <= g_sensor.th_approach_slalom)) {
+          g_run.oneStepDynamic(
+            0, (int)g_run.speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN);
+        }
         g_run.slalomCell(local_dir);
         break;
       case rear:
