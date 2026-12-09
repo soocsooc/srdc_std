@@ -237,7 +237,7 @@ mapWrite()
 
 `sledRead()` はセンサ LED を点けてから `SLED_SETTLE_US`（32µs）待って AD 変換し、LED を消します。受光の出力は LED を点けた直後に一瞬出る減衰波形なので、読むタイミングがずれると値もばらつきます。傾きの緩い部分で読むよう、待ち時間を決めています。
 
-`SEN_AMBIENT_CANCEL` が 1 のときは、LED を点ける直前に読んだ消灯時の値（主に受光回路のバイアス）を引きます（[設計メモ §15](DESIGN_NOTES.md)）。
+読んだ値からは、LED を点ける直前に読んだ消灯時の値（主に受光回路のバイアス）を引きます（[設計メモ §15](DESIGN_NOTES.md)）。
 
 点灯から AD 変換が終わるまでの時間を測り、`SLED_WINDOW_MAX_US`（200µs）を超えたら、そのサンプルを捨てて前回の値を使います（`SENSOR_SAMPLE_BAD`）。捨てた数は調整モード 6 の `reject` に表示します。
 
@@ -259,7 +259,7 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 
 壁情報、歩数マップ、最短走行の経路は `map_manager.cpp` で扱います。
 
-- 迷路の大きさは `maze_x`／`maze_y`（2〜16、初期値は 4×4）です。Web UI の `MAZE SIZE` で変えられます（[設計メモ §9](DESIGN_NOTES.md)）
+- 迷路の大きさは `maze_x`／`maze_y`（2〜16、初期値は 4×8）です。Web UI の `MAZE SIZE` で変えられます（[設計メモ §9](DESIGN_NOTES.md)）
 - 壁は 1 区画を 1 バイト（北・東・南・西 各 2 ビット）で持ちます。値は `NOWALL`（0）／`WALL`（1）／`_UNKNOWN`（2）です
 - 初期状態は、全区画が未知、外周が壁、スタート区画の東が壁で北が壁なしです
 - `wallSet()`：自己位置の向きに応じて、今いる区画と隣の区画の壁を同時に書き込みます
@@ -339,7 +339,7 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 6. トレッド幅（調整モード 2）：`新しい幅 = 目標の角度 / 実際の角度 × 今の幅` で直します
 7. スラローム（調整モード 3・9・7）：旋回が区画に収まり、つなぎで脱調しないよう、`Slalom inner ratio`・`Slalom ramp len`・`Slalom outer gain` を合わせます。`Slalom offset` が 90mm を超えないようにします
 8. モード 2・3 の到達しきい値（調整モード 8）：距離と前センサの値を測り、区画境界（壁の表面まで 174mm）での値を `FRONT Approach Threshold` に入れます
-9. ゴール座標：Web の `AXIS`／`AXIS2` で指定します。初期値は練習用の 4×4 で (3,3)-(3,3)、大会の 16×16 なら中央 4 区画の (7,7)-(8,8) です。新しい迷路を走る前に、モード 6 で迷路情報を消します
+9. ゴール座標：Web の `AXIS`／`AXIS2` で指定します。初期値は練習用の 4×8 で (0,7)-(0,7)、大会の 16×16 なら中央 4 区画の (7,7)-(8,8) です。新しい迷路を走る前に、モード 6 で迷路情報を消します
 
 ### 各パラメータの効果の目安
 
@@ -368,34 +368,34 @@ Web ページの最下部にも同じ内容を表示しています。
 
 ## 12. `parameter.h` の初期値
 
-標準機体では未校正のため、タイヤ径・トレッド幅・センサ値は仮の値です。
+タイヤ径・トレッド幅・センサ値は仮の値です。
 
 | マクロ | 値 | 意味 |
 | --- | --- | --- |
 | `TIRE_DIAMETER_INIT` | 51.66 | タイヤ径 [mm] |
-| `TREAD_WIDTH_INIT` | 100.95 | トレッド幅 [mm] |
+| `TREAD_WIDTH_INIT` | 100 | トレッド幅 [mm] |
 | `PULSE_PER_REV` | 400 | モータ 1 回転あたりのパルス数 |
-| `REF_SEN_R_INIT`／`REF_SEN_L_INIT` | 270／381 | 横センサの目標値 |
-| `TH_SEN_R_INIT`／`TH_SEN_L_INIT` | 103／165 | 横センサの壁ありなしのしきい値 |
-| `TH_SEN_F_INIT` | 95 | 前センサの壁ありなしのしきい値 |
-| `SEN_F_WALL_INIT`／`SEN_F_NOWALL_INIT` | 285／40 | 調整モード 10 の測定値（記録用）。旧ゲインの値から見積もった値なので測り直す |
+| `REF_SEN_R_INIT`／`REF_SEN_L_INIT` | 308／384 | 横センサの目標値 |
+| `TH_SEN_R_INIT`／`TH_SEN_L_INIT` | 101／130 | 横センサの壁ありなしのしきい値 |
+| `TH_SEN_F_INIT` | 102 | 前センサの壁ありなしのしきい値 |
+| `SEN_F_WALL_INIT`／`SEN_F_NOWALL_INIT` | 380／28 | 調整モード 10 の測定値（記録用） |
 | `TH_SEN_F_APPROACH_INIT` | 280 | モード 2 の到達しきい値（前センサの値）。旧ゲインの値から見積もった値なので測り直す |
-| `TH_SEN_F_APPROACH_SLALOM_INIT` | `TH_SEN_F_APPROACH_INIT` と同じ（280） | モード 3 の到達しきい値（前センサの値） |
+| `TH_SEN_F_APPROACH_SLALOM_INIT` | 160 | モード 3 の到達しきい値（前センサの値） |
 | （`th_sen_r/l_slalom` の初期値） | `TH_SEN_R/L_INIT` と同じ | モード 3 の側壁しきい値 |
 | `SEN_RATIO_INIT` | 100 | センサのベース値に掛ける倍率 [%] |
-| `MAZESIZE_X/Y_INIT` | 16／16 | 迷路の大きさ [区画] |
-| `GOAL_X/Y_INIT`／`GOAL_X2/Y2_INIT` | 7, 7／8, 8 | ゴール区画（対角 2 座標） |
+| `MAZESIZE_X/Y_INIT` | 4／8 | 迷路の大きさ [区画] |
+| `GOAL_X/Y_INIT`／`GOAL_X2/Y2_INIT` | 0, 7／0, 7 | ゴール区画（対角 2 座標） |
 | `CON_WALL_KP_INIT` | 0.5 | 壁の P 制御のゲイン |
 | `SEARCH_ACCEL_INIT` | 1.0 | 直進の加速度 [m/s²] |
 | `TURN_ACCEL_INIT` | 1.0 | `rotate()` の加速度 [m/s²] |
 | `FAST_ACCEL_INIT` | 2.5 | 最短走行で複数区画をまとめて走る直進の加速度 [m/s²] |
 | `SEARCH_SPEED_INIT` | 400 | 探索速度 [mm/s] |
-| `MAX_SPEED_INIT` | 800 | 最短走行の最高速度 [mm/s] |
-| `MAX_SPEED_FASTER_INIT` | 1200 | モード 8 の最短走行の最高速度 [mm/s] |
-| `SLALOM_SPEED_INIT` | 400 | スラローム旋回中の速度 [mm/s] |
-| `SLALOM_INNER_RATIO_INIT`／`SLALOM_OUTER_GAIN_INIT`／`SLALOM_RAMP_LEN_INIT` | 0.1／0.0／30 | スラロームの形（`SLALOM_TREAD_WIDTH_INIT` の約 92.5mm で張り出しは約 72mm） |
-| `SLALOM_TREAD_WIDTH_INIT` | `TREAD_WIDTH_INIT` × `SLALOM_TREAD_RATIO`（0.9163）＝ 約 92.5 | スラロームの旋回角に使うトレッド幅 [mm]。0 なら `tread_w` と同じ値を使う |
-| `UTURN_BACK_LEN_INIT`／`WALL_RETURN_LEN_INIT`／`UTURN_SPEED_INIT` | 50／40／100 | 壁に当てるバックの距離・戻る前進の距離 [mm]・速度 [mm/s] |
+| `MAX_SPEED_INIT` | 1000 | 最短走行の最高速度 [mm/s] |
+| `MAX_SPEED_FASTER_INIT` | 1500 | モード 8 の最短走行の最高速度 [mm/s] |
+| `SLALOM_SPEED_INIT` | 500 | スラローム旋回中の速度 [mm/s] |
+| `SLALOM_INNER_RATIO_INIT`／`SLALOM_OUTER_GAIN_INIT`／`SLALOM_RAMP_LEN_INIT` | 0.2／0.2／30 | スラロームの形（`SLALOM_TREAD_WIDTH_INIT` の 95mm で張り出しは約 81mm） |
+| `SLALOM_TREAD_WIDTH_INIT` | 95（実機で合わせた値） | スラロームの旋回角に使うトレッド幅 [mm]。0 なら `tread_w` と同じ値を使う |
+| `UTURN_BACK_LEN_INIT`／`WALL_RETURN_LEN_INIT`／`UTURN_SPEED_INIT` | 60／40／100 | 壁に当てるバックの距離・戻る前進の距離 [mm]・速度 [mm/s] |
 | `BATT_MIN` | 10000 | 低電圧の警告を出す電圧 [mV] |
 | `MIN_SPEED` | 30 | 最低速度 [mm/s] |
 | `HALF_SECTION`／`SECTION` | 90／180 | 半区画／1 区画 [mm] |
