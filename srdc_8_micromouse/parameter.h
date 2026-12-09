@@ -24,16 +24,33 @@
 // ======== 1. 走行環境に合わせて必ず変えるもの ========
 
 // ---- 迷路 ----
+// ここには競技の規定(16×16区画、ゴールは中央の4区画)を書く。練習用の迷路に合わせるときは、同じフォルダに
+// parameter_local.h(gitの管理外)を置き、下の6つを#defineする(STEP8_GUIDE.md §9)
+#if __has_include("parameter_local.h")
+#include "parameter_local.h"
+#endif
 
 // 迷路の大きさ[区画]。Web UIで2〜MAZESIZE_MAXの範囲で変更できる(設計メモ §9)
-#define MAZESIZE_X_INIT 5
-#define MAZESIZE_Y_INIT 8
+#ifndef MAZESIZE_X_INIT
+#define MAZESIZE_X_INIT 16
+#endif
+#ifndef MAZESIZE_Y_INIT
+#define MAZESIZE_Y_INIT 16
+#endif
 
 // ゴール区画。(GOAL_X,GOAL_Y)と(GOAL_X2,GOAL_Y2)を対角とする長方形(設計メモ §9)
-#define GOAL_X_INIT 0
+#ifndef GOAL_X_INIT
+#define GOAL_X_INIT 7
+#endif
+#ifndef GOAL_Y_INIT
 #define GOAL_Y_INIT 7
-#define GOAL_X2_INIT 0
-#define GOAL_Y2_INIT 7
+#endif
+#ifndef GOAL_X2_INIT
+#define GOAL_X2_INIT 8
+#endif
+#ifndef GOAL_Y2_INIT
+#define GOAL_Y2_INIT 8
+#endif
 
 // ---- 壁センサ ----
 // 下の基準値・閾値には判定時にSEN_RATIOの倍率を掛ける
