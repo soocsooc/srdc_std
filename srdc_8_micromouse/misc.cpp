@@ -93,6 +93,8 @@ void MISC::modeExec(int mode)
   // 走行中はWebからの保存を断る。調整メニューは中でWebを使うので除く(設計メモ §12)
   g_mode_running = (mode != MODE_ADJUST);
   g_map.unreachable = false;
+  // 探索のセットで始める。最短走行の往路は、FASTの各関数の中で最短・最速のセットに切り替える(設計メモ §12)
+  g_run.runSetSelect(RUN_SET_SEARCH);
   motorEnable();
   delay(500);
 
@@ -144,6 +146,7 @@ void MISC::modeExec(int mode)
       g_map.nextDir(right);
       g_map.nextDir(right);
       g_misc.goalAppeal();
+      g_run.runSetSelect(RUN_SET_SEARCH);  // 復路は探索のセット(設計メモ §12)
       g_search.adachiDynamic(0, 0, 0, 0);  // 復路はモード2の探索で戻る(設計メモ §11)
       if (g_map.unreachable) break;
       g_run.rotate(right, 2);
@@ -161,6 +164,7 @@ void MISC::modeExec(int mode)
       g_map.nextDir(right);
       g_map.nextDir(right);
       g_misc.goalAppeal();
+      g_run.runSetSelect(RUN_SET_SEARCH);  // 復路は探索のセット(設計メモ §12)
       g_search.adachiSlalomDynamic(0, 0, 0, 0);  // 復路はモード3の探索で戻る(設計メモ §11)
       if (g_map.unreachable) break;
       g_run.rotate(right, 2);

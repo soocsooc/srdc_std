@@ -88,10 +88,11 @@
 
 // ---- 速さと加減速 ----
 
+// 探索のセットの値。最短・最速のセットは下の「最短・最速のセット」(設計メモ §12)
 #define SEARCH_SPEED_INIT 400       // 探索の速度[mm/s]
 #define MAX_SPEED_INIT 1000         // 最短走行の最高速度[mm/s]
 #define MAX_SPEED_FASTER_INIT 1500  // モード8の最短走行の最高速度[mm/s]
-#define SEARCH_ACCEL_INIT 1.0       // 直進の加速度[m/s^2]
+#define SEARCH_ACCEL_INIT 1.0       // 半区画の加減速度[m/s^2]
 #define FAST_ACCEL_INIT 2.5         // 最短走行の直進区間の加速度[m/s^2]
 #define TURN_ACCEL_INIT 1.0         // 超信地旋回の加速度[m/s^2]
 
@@ -115,6 +116,34 @@
 // slalomCell()の旋回後の直進に足す距離[mm]。スラロームの出口が手前に偏るとき、その分だけ正にする。
 // 0なら旋回後の直進はHALF_SECTION − slalom_offset。シミュレータ(gui_sim)では2mmで出口の偏りが打ち消された(設計メモ §3)
 #define SLALOM_EXIT_EXTRA_INIT 0
+
+// ---- 最短・最速のセット ----
+
+// 最短(モード4・5の往路)と最速(モード8)で使う半区画の加減速度とスラロームの値(設計メモ §12)。
+// 初期値は探索のセットと同じ。直進区間の最高速度はMAX_SPEED_INIT・MAX_SPEED_FASTER_INIT、
+// 最短の直進区間の加速度はFAST_ACCEL_INIT
+// 最短
+#define SEARCH_ACCEL_FAST_INIT SEARCH_ACCEL_INIT
+#define SLALOM_SPEED_FAST_INIT SLALOM_SPEED_INIT
+#define SLALOM_INNER_RATIO_FAST_INIT SLALOM_INNER_RATIO_INIT
+#define SLALOM_OUTER_GAIN_FAST_INIT SLALOM_OUTER_GAIN_INIT
+#define SLALOM_RAMP_LEN_FAST_INIT SLALOM_RAMP_LEN_INIT
+#define SLALOM_TREAD_WIDTH_FAST_INIT SLALOM_TREAD_WIDTH_INIT
+#define SLALOM_ENTRY_EXTRA_FAST_INIT SLALOM_ENTRY_EXTRA_INIT
+#define SLALOM_EXIT_EXTRA_FAST_INIT SLALOM_EXIT_EXTRA_INIT
+// 最速
+#define SEARCH_ACCEL_FASTER_INIT SEARCH_ACCEL_INIT
+#define FAST_ACCEL_FASTER_INIT FAST_ACCEL_INIT
+#define SLALOM_SPEED_FASTER_INIT SLALOM_SPEED_INIT
+#define SLALOM_INNER_RATIO_FASTER_INIT SLALOM_INNER_RATIO_INIT
+#define SLALOM_OUTER_GAIN_FASTER_INIT SLALOM_OUTER_GAIN_INIT
+#define SLALOM_RAMP_LEN_FASTER_INIT SLALOM_RAMP_LEN_INIT
+#define SLALOM_TREAD_WIDTH_FASTER_INIT SLALOM_TREAD_WIDTH_INIT
+#define SLALOM_ENTRY_EXTRA_FASTER_INIT SLALOM_ENTRY_EXTRA_INIT
+#define SLALOM_EXIT_EXTRA_FASTER_INIT SLALOM_EXIT_EXTRA_INIT
+
+// 調整モードで使うセット(0:探索、1:最短、2:最速)
+#define ADJUST_SET_INIT 0
 
 // ---- 壁に当てる動作 ----
 

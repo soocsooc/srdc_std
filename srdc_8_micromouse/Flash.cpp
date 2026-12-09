@@ -32,6 +32,23 @@ typedef struct
 #define SPEED_RANGE MIN_SPEED, SPEED_SANITY_MAX
 #define ACCEL_RANGE 0.001f, ACCEL_SANITY_MAX
 
+// セットidのスラロームの7項目。キーはslalom_*に接尾辞sfxを付け、初期値はSLALOM_*<M>_INIT
+#define RUN_SET_SLALOM_PARAMS(sfx, id, M)                                                    \
+  {"slalom_speed" sfx, PARAM_SHORT, &g_run.run_set[id].slalom_speed, SLALOM_SPEED##M##_INIT, \
+   SPEED_RANGE},                                                                             \
+  {"slalom_inner_ratio" sfx, PARAM_FLOAT, &g_run.run_set[id].slalom_inner_ratio,             \
+   SLALOM_INNER_RATIO##M##_INIT, 0.0f, SLALOM_INNER_RATIO_MAX},                              \
+  {"slalom_outer_gain" sfx, PARAM_FLOAT, &g_run.run_set[id].slalom_outer_gain,               \
+   SLALOM_OUTER_GAIN##M##_INIT, 0.0f, SLALOM_OUTER_GAIN_MAX},                                \
+  {"slalom_ramp_len" sfx, PARAM_FLOAT, &g_run.run_set[id].slalom_ramp_len,                   \
+   SLALOM_RAMP_LEN##M##_INIT, 1.0f, SLALOM_RAMP_LEN_MAX},                                    \
+  {"slalom_tread_w" sfx, PARAM_FLOAT, &g_run.run_set[id].slalom_tread_width,                 \
+   SLALOM_TREAD_WIDTH##M##_INIT, 0.0f, SLALOM_TREAD_WIDTH_MAX},                              \
+  {"slalom_entry_extra" sfx, PARAM_SHORT, &g_run.run_set[id].slalom_entry_extra,             \
+   SLALOM_ENTRY_EXTRA##M##_INIT, SLALOM_ENTRY_EXTRA_MIN, SLALOM_ENTRY_EXTRA_MAX},            \
+  {"slalom_exit_extra" sfx, PARAM_SHORT, &g_run.run_set[id].slalom_exit_extra,               \
+   SLALOM_EXIT_EXTRA##M##_INIT, SLALOM_EXIT_EXTRA_MIN, SLALOM_EXIT_EXTRA_MAX}
+
 static const t_param_entry param_table[] = {
   {"ref_sen_r", PARAM_SHORT, &g_sensor.base.ref_r, REF_SEN_R_INIT, NO_CHECK},
   {"ref_sen_l", PARAM_SHORT, &g_sensor.base.ref_l, REF_SEN_L_INIT, NO_CHECK},
@@ -59,25 +76,29 @@ static const t_param_entry param_table[] = {
    TREAD_WIDTH_SANITY_MAX},
   {"con_kp", PARAM_DOUBLE, &g_run.con_wall.kp, CON_WALL_KP_INIT, NO_CHECK},
   {"con_kd", PARAM_DOUBLE, &g_run.con_wall.kd, CON_WALL_KD_INIT, NO_CHECK},
-  {"search_accel", PARAM_FLOAT, &g_run.search_accel, SEARCH_ACCEL_INIT, ACCEL_RANGE},
   {"turn_accel", PARAM_FLOAT, &g_run.turn_accel, TURN_ACCEL_INIT, ACCEL_RANGE},
-  {"fast_accel", PARAM_FLOAT, &g_run.fast_accel, FAST_ACCEL_INIT, ACCEL_RANGE},
-  {"search_speed", PARAM_SHORT, &g_run.search_speed, SEARCH_SPEED_INIT, SPEED_RANGE},
-  {"max_speed", PARAM_SHORT, &g_run.max_speed, MAX_SPEED_INIT, SPEED_RANGE},
-  {"max_speed_faster", PARAM_SHORT, &g_run.max_speed_faster, MAX_SPEED_FASTER_INIT, SPEED_RANGE},
-  {"slalom_speed", PARAM_SHORT, &g_run.slalom_speed, SLALOM_SPEED_INIT, SPEED_RANGE},
-  {"slalom_inner_ratio", PARAM_FLOAT, &g_run.slalom_inner_ratio, SLALOM_INNER_RATIO_INIT, 0.0f,
-   SLALOM_INNER_RATIO_MAX},
-  {"slalom_outer_gain", PARAM_FLOAT, &g_run.slalom_outer_gain, SLALOM_OUTER_GAIN_INIT, 0.0f,
-   SLALOM_OUTER_GAIN_MAX},
-  {"slalom_ramp_len", PARAM_FLOAT, &g_run.slalom_ramp_len, SLALOM_RAMP_LEN_INIT, 1.0f,
-   SLALOM_RAMP_LEN_MAX},
-  {"slalom_tread_w", PARAM_FLOAT, &g_run.slalom_tread_width, SLALOM_TREAD_WIDTH_INIT, 0.0f,
-   SLALOM_TREAD_WIDTH_MAX},
-  {"slalom_entry_extra", PARAM_SHORT, &g_run.slalom_entry_extra, SLALOM_ENTRY_EXTRA_INIT,
-   SLALOM_ENTRY_EXTRA_MIN, SLALOM_ENTRY_EXTRA_MAX},
-  {"slalom_exit_extra", PARAM_SHORT, &g_run.slalom_exit_extra, SLALOM_EXIT_EXTRA_INIT,
-   SLALOM_EXIT_EXTRA_MIN, SLALOM_EXIT_EXTRA_MAX},
+  // 走行パラメータのセット(設計メモ §12)。探索は今までのキー、最短・最速はキーに_fast・_fasterを付ける。
+  // 速度と直進区間の加速度は、今までのキー(max_speed・max_speed_faster・fast_accel)をそのまま使う
+  {"search_speed", PARAM_SHORT, &g_run.run_set[RUN_SET_SEARCH].speed, SEARCH_SPEED_INIT,
+   SPEED_RANGE},
+  {"search_accel", PARAM_FLOAT, &g_run.run_set[RUN_SET_SEARCH].accel, SEARCH_ACCEL_INIT,
+   ACCEL_RANGE},
+  RUN_SET_SLALOM_PARAMS("", RUN_SET_SEARCH, ),
+  {"max_speed", PARAM_SHORT, &g_run.run_set[RUN_SET_FAST].speed, MAX_SPEED_INIT, SPEED_RANGE},
+  {"search_accel_fast", PARAM_FLOAT, &g_run.run_set[RUN_SET_FAST].accel, SEARCH_ACCEL_FAST_INIT,
+   ACCEL_RANGE},
+  {"fast_accel", PARAM_FLOAT, &g_run.run_set[RUN_SET_FAST].straight_accel, FAST_ACCEL_INIT,
+   ACCEL_RANGE},
+  RUN_SET_SLALOM_PARAMS("_fast", RUN_SET_FAST, _FAST),
+  {"max_speed_faster", PARAM_SHORT, &g_run.run_set[RUN_SET_FASTER].speed, MAX_SPEED_FASTER_INIT,
+   SPEED_RANGE},
+  {"search_accel_faster", PARAM_FLOAT, &g_run.run_set[RUN_SET_FASTER].accel,
+   SEARCH_ACCEL_FASTER_INIT, ACCEL_RANGE},
+  {"fast_accel_faster", PARAM_FLOAT, &g_run.run_set[RUN_SET_FASTER].straight_accel,
+   FAST_ACCEL_FASTER_INIT, ACCEL_RANGE},
+  RUN_SET_SLALOM_PARAMS("_faster", RUN_SET_FASTER, _FASTER),
+  {"adjust_set", PARAM_SHORT, &g_run.adjust_set, ADJUST_SET_INIT, RUN_SET_SEARCH,
+   RUN_SET_NUM - 1},
   {"uturn_back_len", PARAM_SHORT, &g_run.uturn_back_len, UTURN_BACK_LEN_INIT, 1, SECTION},
   {"wall_return_len", PARAM_SHORT, &g_run.wall_return_len, WALL_RETURN_LEN_INIT, 1, SECTION},
   {"uturn_speed", PARAM_SHORT, &g_run.uturn_speed, UTURN_SPEED_INIT, SPEED_RANGE},
@@ -112,10 +133,58 @@ static String paramFormat(const t_param_entry & e)
   return "";
 }
 
+// paramSet()で値を設定したキー。paramRead()でファイルに無かったキーを見分ける
+static bool param_loaded[PARAM_COUNT];
+
 // 全パラメータを初期値にする
 static void paramDefault(void)
 {
-  for (int i = 0; i < PARAM_COUNT; i++) paramStore(param_table[i], param_table[i].init);
+  for (int i = 0; i < PARAM_COUNT; i++) {
+    paramStore(param_table[i], param_table[i].init);
+    param_loaded[i] = false;
+  }
+}
+
+static int paramIndex(const String & key)
+{
+  for (int i = 0; i < PARAM_COUNT; i++) {
+    if (key.equals(param_table[i].key)) return i;
+  }
+  return -1;
+}
+
+// セットに分ける前の古い/parameters.txtには、最短・最速の追加のキーが無い。そのキーには、分ける前に
+// 共通だった値(探索のセットのキー。最速の直進区間の加速度はfast_accel)を写す(設計メモ §12)
+static void paramFallbackRunSet(void)
+{
+  static const char * const base[] = {
+    "search_accel",      "slalom_speed",   "slalom_inner_ratio", "slalom_outer_gain",
+    "slalom_ramp_len",   "slalom_tread_w", "slalom_entry_extra", "slalom_exit_extra",
+  };
+  auto copyIfMissing = [](const String & key, const String & from) {
+    const int dst = paramIndex(key), src = paramIndex(from);
+    // 写すのは、写し元がファイルにあって写し先が無いときだけ(どちらも無ければ初期値のまま)
+    if ((dst < 0) || (src < 0) || param_loaded[dst] || !param_loaded[src]) return;
+    const t_param_entry & d = param_table[dst];
+    const t_param_entry & s = param_table[src];
+    if (d.type != s.type) return;
+    switch (d.type) {
+      case PARAM_SHORT:
+        *(short *)d.ptr = *(short *)s.ptr;
+        break;
+      case PARAM_FLOAT:
+        *(float *)d.ptr = *(float *)s.ptr;
+        break;
+      case PARAM_DOUBLE:
+        *(double *)d.ptr = *(double *)s.ptr;
+        break;
+    }
+  };
+  for (const char * b : base) {
+    copyIfMissing(String(b) + "_fast", b);
+    copyIfMissing(String(b) + "_faster", b);
+  }
+  copyIfMissing("fast_accel_faster", "fast_accel");
 }
 
 int paramCount(void) { return PARAM_COUNT; }
@@ -134,17 +203,21 @@ bool paramSet(const String & key, const String & value)
       v = e.init;
     }
     paramStore(e, v);
+    param_loaded[i] = true;
     return true;
   }
   return false;
 }
 
-// パラメータから決まる値(1パルスの距離・センサの判定値・スラロームの張り出し)を作り直す
+// パラメータから決まる値(1パルスの距離・センサの判定値・スラロームの張り出し)を作り直す。
+// 3つのセットの張り出しを計算し、最後に探索のセットを選んでおく(設計メモ §12)
 void paramApply(void)
 {
   g_run.pulse = g_run.tire_diameter * PI / PULSE_PER_REV;
   g_sensor.applyRatio();
-  g_run.slalomParamUpdate();
+  g_run.runSetSelect(RUN_SET_FASTER);
+  g_run.runSetSelect(RUN_SET_FAST);
+  g_run.runSetSelect(RUN_SET_SEARCH);
 }
 
 // paramSet()で値を変えた後に呼ぶ。迷路の大きさとゴールを検証し、大きさが変わっていたら迷路情報を
@@ -405,6 +478,7 @@ void paramRead(void)
     }
     file.close();
   }
+  paramFallbackRunSet();
 
   if (g_map.goal_mx2 < 0) g_map.goal_mx2 = g_map.goal_mx;
   if (g_map.goal_my2 < 0) g_map.goal_my2 = g_map.goal_my;

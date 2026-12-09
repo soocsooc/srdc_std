@@ -264,13 +264,13 @@ static String htmlAccelParameterSection(void)
   String html = R"HTML(<p><h2>Accel Parameter</h2></p>
 <table align="center">
 <tr><th>Search accel</th><td>)HTML";
-  html += inputBox("search_accel", String(g_run.search_accel, 3));
+  html += inputBox("search_accel", String(g_run.run_set[RUN_SET_SEARCH].accel, 3));
   html += R"HTML(</td></tr>
 <tr><th>Turn accel</th><td>)HTML";
   html += inputBox("turn_accel", String(g_run.turn_accel, 3));
   html += R"HTML(</td></tr>
 <tr><th>Fast accel</th><td>)HTML";
-  html += inputBox("fast_accel", String(g_run.fast_accel, 3));
+  html += inputBox("fast_accel", String(g_run.run_set[RUN_SET_FAST].straight_accel, 3));
   html += R"HTML(</td></tr>
 </table>
 <br>
@@ -282,31 +282,31 @@ static String htmlAccelParameterSection(void)
 // スラロームの速度・形状の入力欄と、計算した張り出しの表示のHTMLを返す
 static String htmlSlalomParameterSection(void)
 {
-  String html = R"HTML(<p><h2>Slalom Parameter</h2></p>
+  String html = R"HTML(<p><h2>Slalom Parameter(探索)</h2></p>
 <table align="center">
 <tr><th>Slalom speed</th><td>)HTML";
-  html += inputBox("slalom_speed", String(g_run.slalom_speed));
+  html += inputBox("slalom_speed", String(g_run.run_set[RUN_SET_SEARCH].slalom_speed));
   html += R"HTML(mm/s</td></tr>
 <tr><th>Slalom inner ratio</th><td>)HTML";
-  html += inputBox("slalom_inner_ratio", String(g_run.slalom_inner_ratio, 3));
+  html += inputBox("slalom_inner_ratio", String(g_run.run_set[RUN_SET_SEARCH].slalom_inner_ratio, 3));
   html += R"HTML(</td></tr>
 <tr><th>Slalom outer gain</th><td>)HTML";
-  html += inputBox("slalom_outer_gain", String(g_run.slalom_outer_gain, 3));
+  html += inputBox("slalom_outer_gain", String(g_run.run_set[RUN_SET_SEARCH].slalom_outer_gain, 3));
   html += R"HTML(</td></tr>
 <tr><th>Slalom ramp len</th><td>)HTML";
-  html += inputBox("slalom_ramp_len", String(g_run.slalom_ramp_len, 1));
+  html += inputBox("slalom_ramp_len", String(g_run.run_set[RUN_SET_SEARCH].slalom_ramp_len, 1));
   html += R"HTML(mm</td></tr>
 <tr><th>Slalom tread width</th><td>)HTML";
-  html += inputBox("slalom_tread_w", String(g_run.slalom_tread_width, 2));
+  html += inputBox("slalom_tread_w", String(g_run.run_set[RUN_SET_SEARCH].slalom_tread_width, 2));
   html += R"HTML(mm(0ならtread_w)</td></tr>
 <tr><th>Slalom entry extra</th><td>)HTML";
-  html += inputBox("slalom_entry_extra", String(g_run.slalom_entry_extra));
+  html += inputBox("slalom_entry_extra", String(g_run.run_set[RUN_SET_SEARCH].slalom_entry_extra));
   html += R"HTML(mm</td></tr>
 <tr><th>Slalom exit extra</th><td>)HTML";
-  html += inputBox("slalom_exit_extra", String(g_run.slalom_exit_extra));
+  html += inputBox("slalom_exit_extra", String(g_run.run_set[RUN_SET_SEARCH].slalom_exit_extra));
   html += R"HTML(mm</td></tr>
 <tr><th>Slalom offset(計算値)</th><td>)HTML";
-  html += String(g_run.slalom_offset, 1);
+  html += String(g_run.run_set[RUN_SET_SEARCH].slalom_offset, 1);
   html += R"HTML(mm</td></tr>
 </table>
 <br>
@@ -321,13 +321,13 @@ static String htmlSpeedParameterSection(void)
   String html = R"HTML(<p><h2>Speed Parameter</h2></p>
 <table align="center">
 <tr><th>Search speed</th><td>)HTML";
-  html += inputBox("search_speed", String(g_run.search_speed));
+  html += inputBox("search_speed", String(g_run.run_set[RUN_SET_SEARCH].speed));
   html += R"HTML(mm/s</td></tr>
 <tr><th>max speed</th><td>)HTML";
-  html += inputBox("max_speed", String(g_run.max_speed));
+  html += inputBox("max_speed", String(g_run.run_set[RUN_SET_FAST].speed));
   html += R"HTML(mm/s</td></tr>
 <tr><th>max speed (mode 8)</th><td>)HTML";
-  html += inputBox("max_speed_faster", String(g_run.max_speed_faster));
+  html += inputBox("max_speed_faster", String(g_run.run_set[RUN_SET_FASTER].speed));
   html += R"HTML(mm/s</td></tr>
 <tr><th>Uturn back len</th><td>)HTML";
   html += inputBox("uturn_back_len", String(g_run.uturn_back_len));

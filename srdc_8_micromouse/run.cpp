@@ -30,6 +30,27 @@ RUN::RUN()
   turn_enable = false;
 }
 
+void RUN::runSetSelect(t_run_set_id id)
+{
+  t_run_set & s = run_set[id];
+  search_speed = run_set[RUN_SET_SEARCH].speed;
+  max_speed = s.speed;
+  search_accel = s.accel;
+  fast_accel = s.straight_accel;
+  slalom_speed = s.slalom_speed;
+  slalom_inner_ratio = s.slalom_inner_ratio;
+  slalom_outer_gain = s.slalom_outer_gain;
+  slalom_ramp_len = s.slalom_ramp_len;
+  slalom_tread_width = s.slalom_tread_width;
+  slalom_entry_extra = s.slalom_entry_extra;
+  slalom_exit_extra = s.slalom_exit_extra;
+  slalomParamUpdate();
+  s.slalom_inner_ratio = slalom_inner_ratio;
+  s.slalom_outer_gain = slalom_outer_gain;
+  s.slalom_ramp_len = slalom_ramp_len;
+  s.slalom_offset = slalom_offset;
+}
+
 // 1kHzの制御割り込み(onTimer0)から呼ばれ、RUN::interrupt()で速度と壁制御を更新する
 void controlInterrupt(void) { g_run.interrupt(); }
 

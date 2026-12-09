@@ -380,6 +380,8 @@ void ADJUST::modeListPrint(void)
 unsigned char ADJUST::modeExec(unsigned char l_mode)
 {
   motorDisable();
+  // 調整モードはadjust_setで選んだセットの値で走る(設計メモ §12)
+  g_run.runSetSelect((t_run_set_id)g_run.adjust_set);
   switch (l_mode) {
     case 1:
       buzzerEnable(INC_FREQ);

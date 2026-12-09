@@ -28,6 +28,25 @@ typedef struct
 
 typedef enum { MOT_FORWARD = 1, MOT_BACK = 2 } t_CW_CCW;
 
+// 走行パラメータのセット。探索(モード1〜3と、モード4・5の復路)、最短(モード4・5の往路)、最速(モード8)
+typedef enum { RUN_SET_SEARCH = 0, RUN_SET_FAST, RUN_SET_FASTER, RUN_SET_NUM } t_run_set_id;
+
+// セットごとに持つ値。runSetSelect()でRUNの同じ名前の変数へ写して使う(設計メモ §12)
+typedef struct
+{
+  short speed;  // 探索は巡航の上限(search_speed)、最短・最速は直進区間の最高速度(max_speed)[mm/s]
+  float accel;  // 半区画の加減速度(search_accel)[m/s^2]
+  float straight_accel;  // 直進区間の加速度(fast_accel)[m/s^2]。探索のセットでは使わない
+  short slalom_speed;
+  float slalom_inner_ratio;
+  float slalom_outer_gain;
+  float slalom_ramp_len;
+  float slalom_tread_width;
+  short slalom_entry_extra;
+  short slalom_exit_extra;
+  float slalom_offset;  // 張り出し[mm](runSetSelect()で計算)
+} t_run_set;
+
 class RUN
 {
 private:
@@ -38,11 +57,15 @@ public:
   volatile double speed_target_l;
   volatile double upper_speed_limit;
   volatile double lower_speed_limit;
+  // 3つのセット(添字はt_run_set_id)と、調整モードで使うセット
+  t_run_set run_set[RUN_SET_NUM];
+  short adjust_set;
+  // 以下のsearch_accel〜slalom_exit_extraは、今選んでいるセットの値(runSetSelect()で写す)。
+  // search_speedだけはどのセットでも探索の値(最短の曲がり角の速度とrotate()の上限に使う)
   float search_accel;
   short search_speed;
   short max_speed;
-  short max_speed_faster;  // モード8(runSlalomFaster())の直進の最高速度[mm/s]
-  short slalom_speed;      // slalom()の旋回中の速度[mm/s](外輪の基準)
+  short slalom_speed;  // slalom()の旋回中の速度[mm/s](外輪の基準)
   float turn_accel;
   float fast_accel;  // 最短走行で複数区画をまとめて走るstraight()の加速度[m/s^2]
   // slalom()の旋回の形(設計メモ §3)。内輪の最低速度比、外輪の増速率、fを0→1にする外輪の走行距離[mm]
@@ -82,6 +105,9 @@ public:
   void slalomCell(t_local_direction dir, bool show_phase = false);
   // スラロームの形のパラメータの範囲チェックとslalom_offsetの再計算
   void slalomParamUpdate(void);
+  // セットの値を今の値へ写し、slalomParamUpdate()を呼ぶ。範囲外で初期値に戻した形の値と
+  // slalom_offsetはセットへ書き戻す(設計メモ §12)
+  void runSetSelect(t_run_set_id id);
   // スラロームで使うトレッド幅[mm]。slalom_tread_widthが0ならtread_width
   double slalomTread(void) const
   {
