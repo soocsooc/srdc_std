@@ -22,6 +22,7 @@ typedef struct
   double control;
   double error;
   double kp;
+  double kd;
   bool enable;
 } t_control;
 
@@ -59,6 +60,8 @@ public:
   float tread_width;
   // スラロームの旋回角の計算に使うトレッド幅[mm]。0ならtread_widthを使う(設計メモ §3)
   float slalom_tread_width;
+  // slalomCell()の旋回後の直進(HALF_SECTION − slalom_offset)に足す距離[mm]。出口が手前に偏るとき正にする(設計メモ §3)
+  short slalom_exit_extra;
   float pulse;
 
   RUN();
@@ -85,7 +88,10 @@ public:
   void uTurn(t_local_direction dir);
   // 前センサの値がthを超えたら区画境界に着いたとみなすoneStep()。max_lenは距離の上限。
   // debug_log=trueでログを出し、スイッチで中断できる(中断したらtrue、設計メモ §4)
-  bool oneStepDynamic(int max_len, int init_speed, int th, bool debug_log = false);
+  // extend_lenを渡すと、max_lenを走り切った時点で前壁が見えていれば(前センサの値がth_wallを超えていれば)、
+  // thを超えるまで最大extend_len[mm]延長する(設計メモ §4)
+  bool oneStepDynamic(
+    int max_len, int init_speed, int th, bool debug_log = false, int extend_len = 0);
   // 走行開始時に位置を合わせる。後ろの壁に当ててからwall_return_len前進する。
   // uTurn()と同じuturn_back_len/wall_return_len/uturn_speedを使う(設計メモ §6)
   void alignStartPosition(void);

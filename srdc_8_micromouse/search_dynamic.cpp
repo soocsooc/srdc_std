@@ -57,9 +57,8 @@ void SEARCH::adachiDynamic(char gx, char gy, char gx2, char gy2)
 
   // 後ろ壁に合わせるのはスタート区画から出るときだけ(復路の開始は後ろに壁がない)
   g_run.startAccelerate(SECTION / 3, cruise_speed, (g_map.mypos.x == 0) && (g_map.mypos.y == 0));
-  // 助走をHALF_SECTIONからSECTION/3に短縮した分だけ区画境界の手前にいるので、その分を最初の
-  // 距離基準の動作に足して境界へ合わせる(設計メモ §4参照)
-  int start_short = HALF_SECTION - SECTION / 3;
+  // 助走はSECTION/3なので、残りを等速で進んで区画境界に着いてから壁を読む(設計メモ §4)
+  g_run.oneStep(HALF_SECTION - SECTION / 3, cruise_speed);
 
   g_map.mypos.dir = glob_nextdir;
   g_map.axisUpdate();
@@ -71,20 +70,20 @@ void SEARCH::adachiDynamic(char gx, char gy, char gx2, char gy2)
 
     switch (g_map.nextDirGet(gx, gy, gx2, gy2, &glob_nextdir)) {
       case front:
-        g_run.oneStepDynamic(SECTION + start_short, cruise_speed, g_sensor.th_approach);
+        g_run.oneStepDynamic(SECTION, cruise_speed, g_sensor.th_approach);
         break;
       case right:
-        g_run.decelerate(HALF_SECTION + start_short, cruise_speed);
+        g_run.decelerate(HALF_SECTION, cruise_speed);
         g_run.rotate(right, 1);
         g_run.accelerate(HALF_SECTION, cruise_speed);
         break;
       case left:
-        g_run.decelerate(HALF_SECTION + start_short, cruise_speed);
+        g_run.decelerate(HALF_SECTION, cruise_speed);
         g_run.rotate(left, 1);
         g_run.accelerate(HALF_SECTION, cruise_speed);
         break;
       case rear:
-        g_run.decelerate(HALF_SECTION + start_short, cruise_speed);
+        g_run.decelerate(HALF_SECTION, cruise_speed);
         g_run.rotate(right, 2);
         g_run.accelerate(HALF_SECTION, cruise_speed);
         break;
@@ -93,14 +92,13 @@ void SEARCH::adachiDynamic(char gx, char gy, char gx2, char gy2)
         return;
     }
 
-    start_short = 0;
     g_map.mypos.dir = glob_nextdir;  //方向を更新
     g_map.axisUpdate();
   }
 
   g_map.wallSet(g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
   ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
-  g_run.decelerate(HALF_SECTION + start_short, cruise_speed);
+  g_run.decelerate(HALF_SECTION, cruise_speed);
 }
 
 // adachiDynamic()の90度旋回を、区画境界からのslalomCell()に置き換えた版(止まらずに曲がる)。
@@ -131,8 +129,8 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
 
   // 後ろ壁に合わせるのはスタート区画から出るときだけ(復路の開始は後ろに壁がない)
   g_run.startAccelerate(SECTION / 3, cruise_speed, (g_map.mypos.x == 0) && (g_map.mypos.y == 0));
-  // 助走を短くした分を最初の距離基準の動作に足して区画境界へ合わせる(設計メモ §4)
-  int start_short = HALF_SECTION - SECTION / 3;
+  // 助走はSECTION/3なので、残りを等速で進んで区画境界に着いてから壁を読む(設計メモ §4)
+  g_run.oneStep(HALF_SECTION - SECTION / 3, cruise_speed);
 
   g_map.mypos.dir = glob_nextdir;
   g_map.axisUpdate();
@@ -148,16 +146,22 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
     const t_local_direction local_dir = g_map.nextDirGet(gx, gy, gx2, gy2, &glob_nextdir);
     switch (local_dir) {
       case front:
-        g_run.oneStepDynamic(SECTION + start_short, cruise_speed, g_sensor.th_approach_slalom);
+        g_run.oneStepDynamic(
+          SECTION, cruise_speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN);
         break;
       case right:
       case left:
-        if (start_short > 0) g_run.oneStep(start_short, (int)g_run.speed);
+        // スラロームが続くと距離だけで境界を決めるので、前壁が見えていてしきい値に届いていなければ
+        // しきい値まで進んで位置を合わせてから曲がる(設計メモ §4)
+        if (g_sensor.sen_f.is_wall && (g_sensor.sen_f.value <= g_sensor.th_approach_slalom)) {
+          g_run.oneStepDynamic(
+            0, (int)g_run.speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN);
+        }
         g_run.slalomCell(local_dir);
         break;
       case rear:
         // 当てる壁のある側へ回る(設計メモ §5)
-        g_run.decelerate(HALF_SECTION + start_short, g_run.speed);
+        g_run.decelerate(HALF_SECTION, g_run.speed);
         turnBack(g_sensor.sen_f.is_wall, is_wall_r, is_wall_l);
         g_run.accelerate(HALF_SECTION, cruise_speed);
         break;
@@ -166,7 +170,6 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
         return;
     }
 
-    start_short = 0;
     g_map.mypos.dir = glob_nextdir;  //方向を更新
     g_map.axisUpdate();
   }
@@ -175,5 +178,5 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
   const bool goal_wall_l = g_sensor.sen_l.value > g_sensor.sen_l.th_wall_slalom;
   g_map.wallSet(g_sensor.sen_f.is_wall, goal_wall_r, goal_wall_l);
   ledWallShow(goal_wall_l, g_sensor.sen_f.is_wall, goal_wall_r);
-  g_run.decelerate(HALF_SECTION + start_short, g_run.speed);
+  g_run.decelerate(HALF_SECTION, g_run.speed);
 }

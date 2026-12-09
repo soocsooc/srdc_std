@@ -296,6 +296,12 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
         ledWallShow(
           g_sensor.sen_l.value > g_sensor.sen_l.th_wall_slalom, g_sensor.sen_f.is_wall,
           g_sensor.sen_r.value > g_sensor.sen_r.th_wall_slalom);
+        // 直進もスラロームも距離だけで区画をつなぐので、前壁が見えていてしきい値に届いていなければ
+        // しきい値まで進んで位置を合わせてから曲がる(モード3と同じ、設計メモ §4・§11)
+        if (g_sensor.sen_f.is_wall && (g_sensor.sen_f.value <= g_sensor.th_approach_slalom)) {
+          g_run.oneStepDynamic(
+            0, (int)g_run.speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN);
+        }
         g_run.slalomCell(dir);
         break;
       case rear:

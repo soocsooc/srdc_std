@@ -16,6 +16,12 @@
 
 RUN g_run;
 
+// 壁制御のD項で使う誤差の履歴(RUN::interrupt()だけが使う)
+static double con_wall_hist[CON_WALL_D_WINDOW_MS];
+static int con_wall_hist_idx = 0;
+static int con_wall_mode_prev = -1;  // 前回の割り込みで制御に使った壁(bit0:右、bit1:左)。-1は壁制御なし
+static double con_wall_d_hold = 0.0;  // D項を止めておく残りの距離[mm]
+
 RUN::RUN()
 {
   speed = 0.0;
@@ -54,10 +60,31 @@ void RUN::interrupt(void)
     } else {
       con_wall.error = 2.0 * (error_r - error_l);
     }
-    con_wall.control = 0.001 * speed * con_wall.kp * con_wall.error;
+    // D項: CON_WALL_D_WINDOW_MS前の誤差との差から変化率[1/s]を求める。センサは別のタスクが更新し、
+    // 1msごとの差では更新のずれで値が跳ねるため、間隔をあけて差をとる。
+    // 制御に使う壁が変わると誤差が段差で変わるので、そのときと壁制御の開始時は履歴を今の誤差で埋め直す。
+    // 壁が見え始めた直後はセンサの値が横の動きと関係なく急に上がるため、CON_WALL_D_HOLD_MM走るまでD項を止める
+    const int mode = (g_sensor.sen_r.is_control ? 1 : 0) | (g_sensor.sen_l.is_control ? 2 : 0);
+    if (mode != con_wall_mode_prev) {
+      for (int i = 0; i < CON_WALL_D_WINDOW_MS; i++) con_wall_hist[i] = con_wall.error;
+      con_wall_mode_prev = mode;
+      con_wall_d_hold = CON_WALL_D_HOLD_MM;
+    }
+    double d_error =
+      (con_wall.error - con_wall_hist[con_wall_hist_idx]) * (1000.0 / CON_WALL_D_WINDOW_MS);
+    if (con_wall_d_hold > 0.0) {
+      con_wall_d_hold -= 0.001 * speed;
+      d_error = 0.0;
+    }
+    con_wall_hist[con_wall_hist_idx] = con_wall.error;
+    con_wall_hist_idx = (con_wall_hist_idx + 1) % CON_WALL_D_WINDOW_MS;
+    // P項は速度に比例させ、D項は時間の微分のまま足す。走った距離で見ると
+    // control = 0.001 × speed × kp × (error + (kd / kp) × d(error)/dx) となり、速度によらず同じ形で収束する
+    con_wall.control = 0.001 * (speed * con_wall.kp * con_wall.error + con_wall.kd * d_error);
     speed_target_r = speed + con_wall.control;
     speed_target_l = speed - con_wall.control;
   } else if (turn_enable == true) {
+    con_wall_mode_prev = -1;
     // スラローム中: 外輪を増速し、内輪を減速する(turn_fは旋回ループが外輪の走行距離から更新、設計メモ §3)
     double outer = speed * (1.0 + slalom_outer_gain * turn_f);
     double inner = speed * (1.0 - (1.0 - slalom_inner_ratio) * turn_f);
@@ -71,6 +98,7 @@ void RUN::interrupt(void)
     speed_target_l = (turn_sign > 0) ? inner : outer;
   } else {
     // 壁制御を使わない回転中は左右を同じ速度にする
+    con_wall_mode_prev = -1;
     speed_target_r = speed;
     speed_target_l = speed;
   }
@@ -480,7 +508,9 @@ void RUN::slalomCell(t_local_direction dir, bool show_phase)
   if (show_phase) ledSet(LED_PHASE_SLALOM);
   slalom(dir, 90);
   if (show_phase) ledSet(LED_PHASE_STRAIGHT);
-  if (pre > 0) oneStep(pre, (int)speed);
+  // 出口の偏りを打ち消すため、旋回後の直進にslalom_exit_extraを足す(設計メモ §3)
+  const int post = max(0, pre + slalom_exit_extra);
+  if (post > 0) oneStep(post, (int)speed);
 }
 
 // スラロームの形のパラメータを範囲内に収め、90度旋回の張り出しslalom_offsetを、slalomProfile()の

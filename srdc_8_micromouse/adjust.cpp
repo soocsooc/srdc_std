@@ -27,12 +27,10 @@ void ADJUST::adcView(void)
     Serial.printf("f_sen        is\t%d   \r\n", g_sensor.sen_f.value);
     Serial.printf("l_sen        is\t%d   \r\n", g_sensor.sen_l.value);
     Serial.printf("VDD          is\t%d mV\r\n", g_sensor.battery_value);
-#if SEN_AMBIENT_CANCEL
     // LEDを点ける直前の消灯時の値(前/右/左)。上のセンサ値はこれを引いた後の値(設計メモ §15)
     Serial.printf(
       "ambient F/R/L\t%u %u %u\r\n", g_sensor.ambient[0], g_sensor.ambient[1],
       g_sensor.ambient[2]);
-#endif
     // SLED_WINDOW_MAX_USを超えて捨てた読み取りの累計(前/右/左)。WiFi接続中に増える
     Serial.printf(
       "reject F/R/L\t%lu %lu %lu\r\n", g_sensor.sample_reject[0], g_sensor.sample_reject[1],
@@ -149,7 +147,7 @@ void ADJUST::straightSensorDiag(float section_check)  // 最大走行区画数(�
   motorDisable();
 }
 
-// 前壁が見えるまで直進し、区画中心で止まる(Pゲイン調整用)。モード2と同じくth_approachで
+// 前壁が見えるまで直進し、区画中心で止まる(壁制御のゲイン調整用)。モード2と同じくth_approachで
 // 区画境界とみなしてdecelerate(HALF_SECTION)する。走行中はログを出し、スイッチで即停止できる(STEP8_GUIDE.md §5)
 void ADJUST::straightToWallCheck(void)
 {
@@ -175,7 +173,8 @@ void ADJUST::slalomTurnCheck(t_local_direction dir)
   delay(500);
   ledSet(LED_PHASE_STRAIGHT);
   g_run.startAccelerate(HALF_SECTION, g_run.search_speed);
-  g_run.oneStepDynamic(SECTION * 2, g_run.search_speed, g_sensor.th_approach_slalom);
+  g_run.oneStepDynamic(
+    SECTION * 2, g_run.search_speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN);
   g_run.slalomCell(dir, true);
   g_run.decelerate(HALF_SECTION, g_run.speed);
   motorDisable();
@@ -400,10 +399,10 @@ unsigned char ADJUST::modeExec(unsigned char l_mode)
       circuitCheck();    // 4x4コース最外周をスラローム周回で確認
       break;
     case 4:
-      straightToWallCheck();  // Pゲインの調整用。壁際に置き、3〜4区画で中央に寄るよう合わせる
+      straightToWallCheck();  // 壁制御のゲインの調整用。壁際に置き、3〜4区画で中央に寄るよう合わせる
       break;
     case 5:
-      straightCheck(3);  // タイヤ径の調整用。目標の手前で止まったら小さくする
+      straightCheck(7);  // タイヤ径の調整用。目標の手前で止まったら小さくする
       break;
     case 6:
       // シリアルモニタでセンサ値と電池電圧を確認する(調整モード1のシリアル版)。いずれかのスイッチで調整メニューへ戻る
