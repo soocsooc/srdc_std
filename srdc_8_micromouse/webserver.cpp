@@ -14,10 +14,14 @@
 
 #include "pico_common.h"
 
+volatile bool g_mode_running = false;
+
+// USE_WEBが0なら、以下はビルドしない(parameter.h)
+#if USE_WEB
+
 #define AP_MODE
 
 AsyncWebServer server(80);
-volatile bool g_mode_running = false;
 
 #ifdef AP_MODE
 const char * ssid = "SRDC_STD";
@@ -658,3 +662,5 @@ void webServerSetup(void)
   started = true;
   Serial.println("ESP32_WebServer start!");
 }
+
+#endif  // USE_WEB

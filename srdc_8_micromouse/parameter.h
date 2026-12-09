@@ -21,14 +21,22 @@
 // 1と2の*_INITはWeb UIとシリアルのsetで変えられ、保存した/parameters.txtの値が優先される。
 // ここの値を使うのは、保存値にそのキーがないときと、パラメータを初期化したときだけ(設計メモ §12)
 
-// ======== 1. 走行環境に合わせて必ず変えるもの ========
-
-// ---- 迷路 ----
-// ここには競技の規定(16×16区画、ゴールは中央の4区画)を書く。練習用の迷路に合わせるときは、同じフォルダに
-// parameter_local.h(gitの管理外)を置き、下の6つを#defineする(STEP8_GUIDE.md §9)
+// 手元だけの設定。同じフォルダにparameter_local.h(gitの管理外)があれば先に読み、そこで#defineした
+// 迷路の大きさとゴール(下の6つ)とUSE_WEBを、ここの値より優先する(STEP8_GUIDE.md §9)
 #if __has_include("parameter_local.h")
 #include "parameter_local.h"
 #endif
+
+// Web調整(調整モード1)を使うなら1。0ならwebserver.cppの中身と、WiFi・AsyncTCP・ESPAsyncWebServerの
+// ライブラリをビルドに入れない
+#ifndef USE_WEB
+#define USE_WEB 0
+#endif
+
+// ======== 1. 走行環境に合わせて必ず変えるもの ========
+
+// ---- 迷路 ----
+// ここには競技の規定(16×16区画、ゴールは中央の4区画)を書く。練習用の迷路はparameter_local.hで変える
 
 // 迷路の大きさ[区画]。Web UIで2〜MAZESIZE_MAXの範囲で変更できる(設計メモ §9)
 #ifndef MAZESIZE_X_INIT

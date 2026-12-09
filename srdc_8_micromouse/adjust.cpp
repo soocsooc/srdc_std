@@ -360,7 +360,11 @@ void ADJUST::menu(void)
 void ADJUST::modeListPrint(void)
 {
   static const char * const names[] = {
+#if USE_WEB
     "1: web server (192.168.4.1)",
+#else
+    "1: web server (disabled: USE_WEB 0)",
+#endif
     "2: rotation check (tread_w)",
     "3: circuit check (4x4 slalom lap)",
     "4: straight to front wall (con_kp)",
@@ -384,6 +388,7 @@ unsigned char ADJUST::modeExec(unsigned char l_mode)
   g_run.runSetSelect((t_run_set_id)g_run.adjust_set);
   switch (l_mode) {
     case 1:
+#if USE_WEB
       buzzerEnable(INC_FREQ);
       delay(30);
       buzzerDisable();
@@ -393,6 +398,13 @@ unsigned char ADJUST::modeExec(unsigned char l_mode)
       buzzerDisable();
       webServerSetup(); // センサ値の確認とパラメータ調整用のWebサーバを起動する(192.168.4.1)
       // Webでセンサの値のばらつきが大きく判断できない時は、調整モード6(adcView)でシリアルモニタから確認
+#else
+      // Webをビルドに入れていない(parameter.hのUSE_WEB)
+      Serial.println("web disabled (USE_WEB 0)");
+      buzzerEnable(DEC_FREQ);
+      delay(300);
+      buzzerDisable();
+#endif
       break;
     case 2:
       rotationCheck();  // トレッド幅の調整用。旋回角度が足りなければ大きくする

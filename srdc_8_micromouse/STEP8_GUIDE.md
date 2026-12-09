@@ -154,7 +154,7 @@ mapWrite()
 
 | 番号 | 関数 | 動作 |
 | --- | --- | --- |
-| 1 | `webServerSetup()` | Web サーバを起動する（§10）。起動の前にピッ、ピッと鳴る |
+| 1 | `webServerSetup()` | Web サーバを起動する（§10）。起動の前にピッ、ピッと鳴る。`USE_WEB` が 0 のときは、低い音を鳴らしてシリアルに `web disabled` と出すだけ |
 | 2 | `rotationCheck()` | 右 90° → 左 90° → 右 180° → 左 180° の順に旋回し（間に 0.2 秒ずつ止まる）、続けて右 90° を 8 回旋回する。トレッド幅の調整用 |
 | 3 | `circuitCheck()` | 4×4 の最外周を「2 区画直進 → `slalomCell()`」で周回する。スイッチを押すと角を曲がった後に止まる。直進中は LED `0b1001`、スラローム中は `0b0110` を点ける（[設計メモ §3](DESIGN_NOTES.md)） |
 | 4 | `straightToWallCheck()` | 前壁が見えるまで直進し、区画の中心で止まる。壁の PD 制御のゲイン調整用 |
@@ -286,7 +286,7 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 | `/parameters.txt` | パラメータ（「キー 値」の行）。Web・USB シリアルで変えた値はここに保存される |
 
 - パラメータは `param_table` にまとめてあります。読み込み時の扱いや、速度・加速度の妥当性チェックは [設計メモ §12](DESIGN_NOTES.md) を参照してください
-- parameter.h の迷路の大きさとゴールの初期値は、競技の規定（16×16 区画、中央の 4 区画）にしてあります。練習用の迷路に合わせるときは、parameter.h と同じフォルダに `parameter_local.h` を置き、`MAZESIZE_X_INIT`・`MAZESIZE_Y_INIT`・`GOAL_X_INIT`・`GOAL_Y_INIT`・`GOAL_X2_INIT`・`GOAL_Y2_INIT` を `#define` します。このファイルは `.gitignore` で git の管理から外してあり、main にも作業ブランチにも入りません
+- parameter.h の迷路の大きさとゴールの初期値は、競技の規定（16×16 区画、中央の 4 区画）にしてあります。練習用の迷路に合わせるときは、parameter.h と同じフォルダに `parameter_local.h` を置き、`MAZESIZE_X_INIT`・`MAZESIZE_Y_INIT`・`GOAL_X_INIT`・`GOAL_Y_INIT`・`GOAL_X2_INIT`・`GOAL_Y2_INIT` を `#define` します。Web を使うときの `USE_WEB`（§10）も、このファイルで `1` にします。このファイルは `.gitignore` で git の管理から外してあり、main にも作業ブランチにも入りません
 - 保存した値は電源を切っても残り、書き込み直しても消えません。**理由がわからない不調が出たら、まず「決定」を押しながら起動して初期値に戻す**と切り分けが早くなります
 - Flash へ書き込む間は、制御・センサ・パルス生成の割り込みを止めます。書き込むのはモータを止めているときだけです
 
@@ -323,6 +323,8 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 ## 10. Web サーバ
 
 `webserver.cpp` の Web サーバは調整モード 1 で起動します。
+
+Web サーバをビルドに入れるのは、`USE_WEB` が 1 のときだけです。parameter.h では 0 にしてあり、そのときは `webserver.cpp` の中身と、Wi-Fi・AsyncTCP・ESPAsyncWebServer のライブラリをビルドしません（Flash の使用量は約 105 万バイトから約 38 万バイトに減ります）。使うときは `parameter_local.h`（§9）に `#define USE_WEB 1` を書きます。
 
 - アクセスポイントの SSID は `SRDC_STD`、パスワードは `12345678` です。ブラウザで `http://192.168.4.1` を開きます
 - 電池電圧とセンサ値（`SIDE VALUE`／`FRONT VALUE`）を表示します。`FRONT VALUE` は前センサの値です
