@@ -83,6 +83,11 @@
 #define SLALOM_TREAD_WIDTH_INIT 95
 
 #define CON_WALL_KP_INIT 0.5  // 壁制御の比例ゲイン
+// 壁制御の微分ゲイン。kd / kp は「何mm先の誤差を見越して補正するか」にあたる(STEP8_GUIDE.md §6)。
+// 0ならP制御と同じ。シミュレータ(gui_sim)では、15以上で蛇行が増えた
+#define CON_WALL_KD_INIT 0.0
+#define CON_WALL_D_WINDOW_MS 60  // D項で誤差の差をとる間隔[ms]
+#define CON_WALL_D_HOLD_MM 20     // 制御に使う壁が変わってからD項を止めておく距離[mm]
 
 // ---- 速さと加減速 ----
 

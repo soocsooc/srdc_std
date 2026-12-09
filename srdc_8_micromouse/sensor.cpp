@@ -85,7 +85,7 @@ static inline short senProcess(unsigned char ch, short prev, unsigned short raw)
   return senFilter(ch, prev, senMedian3(ch, raw));
 }
 
-// 横センサの壁判定と壁制御用の誤差を更新する。壁ありのときだけP制御に使う。
+// 横センサの壁判定と壁制御用の誤差を更新する。壁ありのときだけ壁制御に使う。
 // 柱を読むと値が急に下がるので、SEN_DROP_LOOKBACK[ms]前より基準値のSEN_DROP_PCT[%]を超えて
 // 下がったら落ち込み中とし、その間は負の誤差(壁から遠い向き)を0にする。落ち込み中の最小値から
 // 下がり幅のしきい値以上戻るか、下がる前の値近くまで戻るか、SEN_DIP_MAX_LEN[mm]走ったら終える。

@@ -161,6 +161,9 @@ static String htmlSensorParameterSection(void)
 <tr><th>Gain</th><td>)HTML";
   html += inputBox("con_kp", String(g_run.con_wall.kp, 3));
   html += R"HTML(</td></tr>
+<tr><th>Gain D</th><td>)HTML";
+  html += inputBox("con_kd", String(g_run.con_wall.kd, 3));
+  html += R"HTML(</td></tr>
 <tr><th>Sensor ratio</th><td>)HTML";
   html += inputBox("sen_ratio", String(g_sensor.ratio_pct));
   html += R"HTML(%</td></tr>
@@ -368,7 +371,7 @@ static String htmlModeSection(void)
 <tr><td>1</td><td>このWebサーバを起動(AP: 192.168.4.1)</td></tr>
 <tr><td>2</td><td>右90°→左90°→右180°→左180°の後、右90°旋回×8(計720°)。旋回前後の向きのズレでTREAD_WIDTHを調整</td></tr>
 <tr><td>3</td><td>4x4コース最外周をスラローム旋回でつないで周回。直進→旋回→直進のつなぎ・脱調を確認</td></tr>
-<tr><td>4</td><td>前壁が見えるまで直進し区画中心で停止。壁際からの収束具合でGain(姿勢制御Pゲイン)を調整</td></tr>
+<tr><td>4</td><td>前壁が見えるまで直進し区画中心で停止。壁際からの収束具合でGain・Gain D(壁制御のPDゲイン)を調整</td></tr>
 <tr><td>5</td><td>3区画直進。距離のズレでTIRE_DIAMETERを調整</td></tr>
 <tr><td>6</td><td>センサ値・電池電圧をシリアルモニタへ連続表示(いずれかのスイッチで終了)</td></tr>
 <tr><td>7</td><td>連続旋回(S字)・旋回直後の直進・U字を一続きに確認</td></tr>
@@ -390,6 +393,7 @@ static String htmlParameterNotes(void)
 <p><h2>各パラメータの効果(目安)</h2></p>
 <ul>
 <li><b>Gain</b>: 壁センサとの距離ずれを補正する強さ。大きいほど壁の中央へ速く収束するが、大きすぎると蛇行・振動・脱調する。小さいと壁に寄ったままなかなか中央に戻らない。</li>
+<li><b>Gain D</b>: ずれが変化する速さに対する補正の強さ。中央へ寄るときの行き過ぎを抑える。大きすぎるとセンサの値の揺れを拾って蛇行する。0ならP制御と同じ。</li>
 <li><b>Sensor ratio</b>: センサのベース値(SIDE REF・各Threshold)に掛ける倍率[%]。会場で、練習場と同じ置き方をしたときのセンサ値の比を入れると、しきい値をまとめて合わせられる(例: 会場の値が練習場の0.9倍なら90)。</li>
 <li><b>SIDE REF</b>: 区画中央にいるときの横センサの目標値。これがずれていると、Gainを合わせても中央からずれた位置に収束してしまう。</li>
 <li><b>SIDE/FRONT Threshold</b>: 壁の有無を判定するしきい値。大きすぎると実際は壁があるのに「壁なし」と誤判定(見落とし)し、小さすぎると壁が無いのに「壁あり」と誤判定して不要に曲がる/止まる。</li>

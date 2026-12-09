@@ -58,6 +58,7 @@ static const t_param_entry param_table[] = {
   {"tread_w", PARAM_FLOAT, &g_run.tread_width, TREAD_WIDTH_INIT, TREAD_WIDTH_SANITY_MIN,
    TREAD_WIDTH_SANITY_MAX},
   {"con_kp", PARAM_DOUBLE, &g_run.con_wall.kp, CON_WALL_KP_INIT, NO_CHECK},
+  {"con_kd", PARAM_DOUBLE, &g_run.con_wall.kd, CON_WALL_KD_INIT, NO_CHECK},
   {"search_accel", PARAM_FLOAT, &g_run.search_accel, SEARCH_ACCEL_INIT, ACCEL_RANGE},
   {"turn_accel", PARAM_FLOAT, &g_run.turn_accel, TURN_ACCEL_INIT, ACCEL_RANGE},
   {"fast_accel", PARAM_FLOAT, &g_run.fast_accel, FAST_ACCEL_INIT, ACCEL_RANGE},

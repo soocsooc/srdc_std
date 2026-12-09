@@ -22,6 +22,7 @@ typedef struct
   double control;
   double error;
   double kp;
+  double kd;
   bool enable;
 } t_control;
 

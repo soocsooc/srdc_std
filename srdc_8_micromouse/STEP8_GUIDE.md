@@ -12,9 +12,9 @@ STEP1〜7 は LED・スイッチ・ブザー・センサ・モータ・壁の P 
 | --- | --- |
 | `srdc_8_micromouse.ino` | `setup()`／`loop()`。初期化とモード選択 |
 | `device.cpp`／`device.h` | ピン定義、タイマー、センサタスク、モータのパルス生成、LED・ブザー・スイッチ・センサ・電池電圧 |
-| `run.cpp`／`run.h` | 走行制御（1kHz の速度更新、壁の P 制御、加減速、超信地旋回、スラローム旋回） |
+| `run.cpp`／`run.h` | 走行制御（1kHz の速度更新、壁の PD 制御、加減速、超信地旋回、スラローム旋回） |
 | `run_dynamic.cpp` | 前壁で区画境界を判定する直進 `oneStepDynamic()`、スタート位置合わせ |
-| `sensor.cpp`／`sensor.h` | 壁センサの平滑化、壁の判定、P 制御用の誤差、低電圧の警告 |
+| `sensor.cpp`／`sensor.h` | 壁センサの平滑化、壁の判定、壁制御用の誤差、低電圧の警告 |
 | `search.cpp`／`search.h` | 左手法（モード 1） |
 | `search_dynamic.cpp` | 前壁で区画境界を判定する足立法（モード 2・3）、後ろへの回転 `turnBack()` |
 | `fast.cpp`／`fast.h` | 最短走行とそのスラローム版 |
@@ -157,7 +157,7 @@ mapWrite()
 | 1 | `webServerSetup()` | Web サーバを起動する（§10）。起動の前にピッ、ピッと鳴る |
 | 2 | `rotationCheck()` | 右 90° → 左 90° → 右 180° → 左 180° の順に旋回し（間に 0.2 秒ずつ止まる）、続けて右 90° を 8 回旋回する。トレッド幅の調整用 |
 | 3 | `circuitCheck()` | 4×4 の最外周を「2 区画直進 → `slalomCell()`」で周回する。スイッチを押すと角を曲がった後に止まる。直進中は LED `0b1001`、スラローム中は `0b0110` を点ける（[設計メモ §3](DESIGN_NOTES.md)） |
-| 4 | `straightToWallCheck()` | 前壁が見えるまで直進し、区画の中心で止まる。壁の P 制御のゲイン調整用 |
+| 4 | `straightToWallCheck()` | 前壁が見えるまで直進し、区画の中心で止まる。壁の PD 制御のゲイン調整用 |
 | 5 | `straightCheck(3)` | 3 区画直進する。タイヤ径の調整用 |
 | 6 | `adcView()` | センサ値・電池電圧・捨てたサンプル数をシリアルに表示し続ける。いずれかのスイッチで戻る |
 | 7 | `slalomSequenceCheck()` | 右→左（S 字）→ 1 区画直進 → 右→右（U 字）を一続きに走る |
@@ -183,11 +183,13 @@ mapWrite()
 `RUN::interrupt()` が 1kHz で次の処理をします。
 
 1. `speed += accel` を毎周期足し、`upper_speed_limit`／`lower_speed_limit` の範囲に収めます
-2. 壁の P 制御が有効（`con_wall.enable`）なとき
+2. 壁の PD 制御が有効（`con_wall.enable`）なとき
    - 左右のセンサは値の大きさが違うので、左の誤差に基準値の比 `ratio = sen_r.ref / sen_l.ref` を掛けて右の大きさにそろえます。そろえないと、片側の壁だけで制御したときに左右で補正の強さが変わり、機体がよれます
    - 左右両方の壁が制御範囲内なら `error = sen_r.error − ratio × sen_l.error`、片方だけなら `error = 2 × (sen_r.error − ratio × sen_l.error)`
    - 横センサが柱を読んで値が急に下がっている間は、その側の負の誤差（壁から遠い向き）を 0 にします（[設計メモ §14](DESIGN_NOTES.md)）
-   - `control = 0.001 × speed × kp × error`（速度に比例させ、速度によらず同じように収束させる）
+   - `d_error` は `CON_WALL_D_WINDOW_MS`（60ms）前の `error` との差から求めた変化率 [1/s] です。1ms ごとの差では、センサの更新のずれやステップごとの向きの変化で値が跳ねます
+   - 制御に使う壁（左右のどちらか、または両方）が変わると `error` が段差で変わるので、そのときは履歴を今の `error` で埋め直します。また、壁が見え始めた直後はセンサの値が横の動きと関係なく急に上がるため、`CON_WALL_D_HOLD_MM`（20mm）走るまで D 項を 0 にします
+   - `control = 0.001 × (speed × kp × error + kd × d_error)`。P 項は速度に比例させ、D 項は時間の微分のまま足します。走った距離 x で書くと `0.001 × speed × kp × (error + (kd / kp) × d(error)/dx)` となり、速度によらず同じ距離で収束します
    - 右の目標速度 = `speed + control`、左 = `speed − control`
    - 旋回中は無効にします。旋回中に壁センサが反応すると、狙った角度まで回れないためです
 3. スラローム中（`turn_enable`）は、外輪と内輪の速度を `turn_f` から計算します（[設計メモ §3](DESIGN_NOTES.md)）
@@ -198,7 +200,7 @@ mapWrite()
 | 関数 | 動作 |
 | --- | --- |
 | `accelerate(len, finish)` | `MIN_SPEED` から `finish` まで加速して `len` 進み、等速のまま終える |
-| `straight(len, init, max, finish)` | 加速し、残りの距離が制動距離を切ったら減速する。`finish` が `MIN_SPEED` なら止まり、それ以外は等速のまま終える。壁の P 制御あり |
+| `straight(len, init, max, finish)` | 加速し、残りの距離が制動距離を切ったら減速する。`finish` が `MIN_SPEED` なら止まり、それ以外は等速のまま終える。壁の PD 制御あり |
 | `oneStep(len, init)` | 加減速なしで `len` 進む |
 | `decelerate(len, init)` | 減速して止まる |
 | `oneStepDynamic(max_len, init, th, debug_log)` | 等速で進み、前センサの値が `th` を超えるか `max_len` に達したら、等速のまま終える（[設計メモ §4](DESIGN_NOTES.md)） |
@@ -231,7 +233,7 @@ mapWrite()
 | 3 | 左センサ（`sen_l`） |
 
 - 前センサ：値が `th_wall` を超えれば前壁あり（[設計メモ §7](DESIGN_NOTES.md)）
-- 横センサ：値が `th_wall` を超えれば壁ありとして P 制御にも使い、`error = value − ref` とします
+- 横センサ：値が `th_wall` を超えれば壁ありとして壁制御にも使い、`error = value − ref` とします
 
 ### センサ LED の点灯と読み取り
 
@@ -348,6 +350,7 @@ Web ページの最下部にも同じ内容を表示しています。
 | パラメータ | 大きくすると | 小さくすると |
 | --- | --- | --- |
 | `Gain`（`con_kp`） | 中央へ速く寄るが、大きすぎると蛇行・振動・脱調する | 壁に寄ったままなかなか戻らない |
+| `Gain D`（`con_kd`） | 中央へ寄るときの行き過ぎが減るが、大きすぎるとセンサの値の揺れを拾って蛇行する | P 制御に近づく（0 で P 制御と同じ） |
 | `SIDE REF` | ずれていると、ゲインを合わせても中央からずれた位置に落ち着く | 同左 |
 | `SIDE/FRONT Threshold` | 壁があるのに「なし」と判定する | 壁がないのに「あり」と判定する |
 | `TIRE_DIAMETER` | 目標の手前で止まる | 目標を行き過ぎる |
@@ -361,7 +364,7 @@ Web ページの最下部にも同じ内容を表示しています。
 | `Slalom tread width` | 旋回の角度が大きくなり、張り出しも大きくなる | 旋回の角度が小さくなる。0 なら `TREAD_WIDTH` と同じ |
 | `Slalom speed` | 早く曲がり終わるが、遠心力でスリップしやすい（軌跡は変わらない） | 確実だが時間がかかる |
 | `Sensor ratio` | REF としきい値がまとめて大きくなる | まとめて小さくなる |
-| `Search speed` | 探索は速いが、センサや P 制御が追いつかず衝突しやすい | 安定するが時間がかかる |
+| `Search speed` | 探索は速いが、センサや壁制御が追いつかず衝突しやすい | 安定するが時間がかかる |
 | `max speed` | 記録は縮むが、加減速の余裕が減る | 安全だが記録が伸びない |
 
 ---
@@ -385,7 +388,8 @@ Web ページの最下部にも同じ内容を表示しています。
 | `SEN_RATIO_INIT` | 100 | センサのベース値に掛ける倍率 [%] |
 | `MAZESIZE_X/Y_INIT` | 4／8 | 迷路の大きさ [区画] |
 | `GOAL_X/Y_INIT`／`GOAL_X2/Y2_INIT` | 0, 7／0, 7 | ゴール区画（対角 2 座標） |
-| `CON_WALL_KP_INIT` | 0.5 | 壁の P 制御のゲイン |
+| `CON_WALL_KP_INIT` | 0.5 | 壁の PD 制御の比例ゲイン |
+| `CON_WALL_KD_INIT` | 0.0 | 壁の PD 制御の微分ゲイン（0 なら P 制御と同じ） |
 | `SEARCH_ACCEL_INIT` | 1.0 | 直進の加速度 [m/s²] |
 | `TURN_ACCEL_INIT` | 1.0 | `rotate()` の加速度 [m/s²] |
 | `FAST_ACCEL_INIT` | 2.5 | 最短走行で複数区画をまとめて走る直進の加速度 [m/s²] |
