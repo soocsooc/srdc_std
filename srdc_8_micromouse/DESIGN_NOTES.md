@@ -49,11 +49,13 @@
 
 ### 区画境界から次の区画境界まで
 
-`slalomCell(dir)` は `oneStep(HALF_SECTION − slalom_offset)` → `slalom(dir, 90)` → `oneStep(HALF_SECTION − slalom_offset ＋ slalom_exit_extra)` を 1 動作にしています。区画中心の前後 `slalom_offset` で旋回します。呼ぶ側は区画境界で呼ぶだけでよく、連続旋回や U 字も続けて呼べば済みます。先読みや特別扱いは要りません。
+`slalomCell(dir)` は `oneStep(HALF_SECTION − slalom_offset ＋ slalom_entry_extra)` → `slalom(dir, 90)` → `oneStep(HALF_SECTION − slalom_offset ＋ slalom_exit_extra)` を 1 動作にしています。区画中心の前後 `slalom_offset` で旋回します。呼ぶ側は区画境界で呼ぶだけでよく、連続旋回や U 字も続けて呼べば済みます。先読みや特別扱いは要りません。
+
+`slalom_entry_extra`（既定 0mm）は旋回前の直進へ足す距離で、曲がり始める位置を前後に動かします。旋回が区画境界より手前で始まって内側に寄るときは正に、奥で始まって外側に膨らむときは負にします。調整モード 9 で、旋回の入口の位置を見て合わせます。
 
 `slalom_exit_extra`（既定 0mm）はスラロームの出口の偏りを打ち消すために旋回後の直進へ足す距離です。sim（gui_sim）では、内輪のパルスの周期の変更が次のパルスまで遅れるため、出口が毎回 2〜4mm 手前になります。スラロームが続くと、この偏りが次の旋回の入口の遅れとしてたまり、出口の横ずれに変わって壁に当たることがあります。sim の乱数迷路 200 個では、2mm にするとモード 5（モード 4 の後）の成功が 196 から 200 に増えましたが、モード 3 は 200 から 198 に減りました。4mm 以上では、どちらも悪くなりました。実機の偏りはまだ測っていないので既定は 0 にしてあります。調整モード 7・9 で出口の位置を測り、手前に偏っていればその分だけ正にします。
 
-`slalom_offset` は `slalomParamUpdate()` が `slalom()` と同じ f の変化を数値積分して求めます。パラメータの読み込み時と Web 保存時に計算し、Serial と Web UI に表示します。90mm を超えると旋回が区画に収まりません。
+`slalom_offset` は `slalomParamUpdate()` が `slalom()` と同じ f の変化を数値積分して求めます。パラメータを反映するとき（読み込み、Web の保存、シリアルの `set`。`paramApply()`）にセットごと（§12）に計算し、Serial と Web UI に表示します。モードの開始でセットを選ぶときは計算し直すだけで、表示はしません。90mm を超えると旋回が区画に収まりません。
 
 | `slalom_inner_ratio` | `slalom_ramp_len` | `slalom_outer_gain` | `slalom_offset`（tread 65mm） | `slalom_offset`（tread 100.95mm） |
 | --- | --- | --- | --- | --- |
@@ -154,11 +156,11 @@
 ## §11 最短走行
 
 - 最短走行（モード 4・5・8）は、走り出す前に `fastPathMake()` で**走行時間が最小の経路**をダイクストラ法で作ります（下の「経路の作り方」）。**壁がないと確定した辺（`NOWALL`）だけ**を通ります。走行中は区画へ入るたびに `fastPathNext()` で経路から次の方向を取り出します。直進が続く区間はまとめて `straight()` にし、`max_speed`（モード 8 は `max_speed_faster`）まで加速します
-- 曲がり角とゴールの前後の速度：`decelerate(HALF_SECTION, v)` は 90mm 走った時点で速度が残っていても `stop()` します。`stop()` は一気に止まるので（§1）、曲がり角・ゴールの前後は、90mm で止まり切れる速度 `stoppableSpeed(HALF_SECTION)` に抑えます。この速度は `search_speed` と `√(MIN_SPEED² ＋ 2000 × search_accel × 90)` の小さい方です。モード 1〜3 の巡航速度も同じ値です
+- 曲がり角とゴールの前後の速度：`decelerate(HALF_SECTION, v)` は 90mm 走った時点で速度が残っていても `stop()` します。`stop()` は一気に止まるので（§1）、曲がり角・ゴールの前後は、90mm で止まり切れる速度 `stoppableSpeed(HALF_SECTION)` に抑えます。この速度は `search_speed`（探索のセットの速度）と `√(MIN_SPEED² ＋ 2000 × search_accel × 90)`（`search_accel` は走っているセットの値）の小さい方です。モード 1〜3 の巡航速度も同じ値です
 - ゴール区画の壁：最短走行はゴール区画の壁を読まないため、複数区画のゴールでは、探索で見ていない壁が未知のまま残ることがあります。復路の探索が最初の向きを未知の壁で決めて衝突しないよう、ゴール区画へ入る区画境界で `wallSet()` を呼びます。モード 5 の側壁は復路のモード 3 と同じ `th_wall_slalom` で判定します
-- 復路：既知の経路を戻るのではなく探索で戻ります（モード 4 はモード 2 の `adachiDynamic()`、モード 5 はモード 3 の `adachiSlalomDynamic()`）。足立法は未知の壁を「壁なし」とみなすので、復路では往路の近くの未知区画を通り、次の最短走行の経路が短くなる可能性があります。戻ったら `mapWrite()` します
+- 復路：既知の経路を戻るのではなく探索で戻ります（モード 4 はモード 2 の `adachiDynamic()`、モード 5 はモード 3 の `adachiSlalomDynamic()`）。足立法は未知の壁を「壁なし」とみなすので、復路では往路の近くの未知区画を通り、次の最短走行の経路が短くなる可能性があります。戻ったら `mapWrite()` します。往路は最短のセット、復路は探索のセットで走ります（§12）
 - スラローム版（モード 5・8）の曲がり角：`straight()` と `slalomCell()` は距離だけで区画をつなぐので、スラロームの出口のずれがたまり、曲がり始める位置が遅れていきます。そこでモード 3 と同じく（§4）、曲がる前に前壁が見えていて前センサの値が `th_approach_slalom` に届いていなければ、`oneStepDynamic(0, …, DYNAMIC_EXTEND_LEN)` でしきい値まで進んでから `slalomCell()` に入ります。sim（乱数迷路 200 個、モード 4 の後）では、モード 5 の成功が 187 から 196 に、直進中の横ずれの最大が 40.8mm から 24.3mm になりました。前壁のない曲がり角は、今までどおり距離だけで曲がります
-- モード 8：`runSlalomFaster()` はモード 5 の `runSlalom()` と同じ走り方で、直進区間の最高速度だけを `max_speed_faster` にします。経路の重みもこの速度で計算します。往路だけ走り、ゴールで 180° 向きを変えて止まります。復路の探索と `mapWrite()` はしません
+- モード 8：`runSlalomFaster()` はモード 5 の `runSlalom()` と同じ走り方で、最速のセット（§12）の値で走ります。直進区間の最高速度は `max_speed_faster` です。経路の重みもこのセットの値で計算します。往路だけ走り、ゴールで 180° 向きを変えて止まります。復路の探索と `mapWrite()` はしません
 - 経路には U ターンを入れないので、後ろを選ぶのは走り出すときの向き合わせ（`rotate(right, 2)`）だけです。`runSlalom()` の後ろの分岐（`turnBack()`、§5）は念のため残しています
 
 ### 経路の作り方（ダイクストラ法）
@@ -192,11 +194,22 @@
 
 - パラメータ表：`Flash.cpp` の `param_table` が全パラメータのキー・型・格納先・初期値・範囲を持ちます。初期化・保存・読み込み・Web の保存・USB シリアルの `set` は、すべてこの表を順にたどって処理します。パラメータを追加するときは、この表に 1 行足します
 - 読み込み：まず全パラメータを初期値にし、`/parameters.txt` にあるキーだけ上書きします。キーがない古いファイルでも、新しいパラメータは初期値で動きます。未知のキー（削除したパラメータ）は読み飛ばします。範囲外の値は初期値に戻します
-- 速度・加速度の妥当性チェック：`search_speed`・`max_speed`・`max_speed_faster`・`slalom_speed`・`uturn_speed` は `MIN_SPEED` 以上 `SPEED_SANITY_MAX`（3000）以下、`search_accel`・`turn_accel`・`fast_accel` は 0 より大きく `ACCEL_SANITY_MAX`（100）以下でなければ初期値に戻します。Web UI で試しに小さい値を保存すると、電源を切っても残り、気づかないうちに遅い状態が続くためです
+- 速度・加速度の妥当性チェック：`search_speed`・`max_speed`・`max_speed_faster`・`slalom_speed`（`_fast`・`_faster` も）・`uturn_speed` は `MIN_SPEED` 以上 `SPEED_SANITY_MAX`（3000）以下、`search_accel`（`_fast`・`_faster` も）・`turn_accel`・`fast_accel`・`fast_accel_faster` は 0 より大きく `ACCEL_SANITY_MAX`（100）以下でなければ初期値に戻します。Web UI で試しに小さい値を保存すると、電源を切っても残り、気づかないうちに遅い状態が続くためです
 - タイヤ径・トレッド幅のチェック：`tire_d` は 20〜100mm、`tread_w` は 50〜200mm の外なら初期値に戻します。空欄や打ち間違いで 0 が入ると、1 パルスの距離や旋回角の計算で 0 で割るためです
 - 走行中の保存の拒否：モードを実行している間（`g_mode_running`）は、Web の保存（`/get`）を断ります。保存の処理は割り込みを止め、迷路の大きさが変われば迷路情報も消すので、走行中に行うと機体が止まったり位置がずれたりします。調整メニューにいる間は保存できます
 - センサの倍率：REF・しきい値は「ベース値」として保存し、判定には「ベース値 × `sen_ratio` ÷ 100」を使います（`SENSOR::applyRatio()`）。会場でセンサの感度が変わったとき、倍率 1 つで全部を合わせられます。練習場と会場で同じ置き方をしてセンサ値を読み、その比を `Sensor ratio` に入れます
-- パラメータから決まる値：`paramApply()` が `pulse`、センサの判定値、`slalom_offset` を計算し直します。パラメータを変えたら必ず呼びます
+- パラメータから決まる値：`paramApply()` が `pulse`、センサの判定値、3 つのセットの `slalom_offset` を計算し直し、最後に探索のセットを選びます。パラメータを変えたら必ず呼びます
+
+### 走行パラメータのセット
+
+速度・加速度・スラロームの値は探索・最短・最速の 3 つのセット（`RUN::run_set[]`、`t_run_set`）に分けて持ちます。探索の旋回を変えずに最短だけスラロームを速くする、といった合わせ方ができます。
+
+- セットの値：速度（探索は巡航の上限 `search_speed`、最短・最速は直進区間の最高速度 `max_speed`／`max_speed_faster`）、半区画の加減速度（`search_accel`）、直進区間の加速度（`fast_accel`。探索では使わない）、スラロームの 7 項目（`slalom_speed`・`slalom_inner_ratio`・`slalom_outer_gain`・`slalom_ramp_len`・`slalom_tread_w`・`slalom_entry_extra`・`slalom_exit_extra`）
+- 共通の値：`turn_accel`、`uturn_back_len`・`wall_return_len`・`uturn_speed`、壁制御のゲインなど
+- 使い分け：モード 1〜3 と、モード 4・5 の復路は探索のセット、モード 4・5 の往路は最短のセット、モード 8 は最速のセットです。調整モードは `adjust_set`（0：探索、1：最短、2：最速）で選んだセットを使います
+- 切り替え：`RUN::runSetSelect()` がセットの値を走行関数の読む変数（`search_accel`・`max_speed`・`slalom_inner_ratio` など）へ写し、`slalom_offset` を計算し直します。`MISC::modeExec()` の始めと復路の前は探索、`FAST::run()`・`runSlalom()` は最短、`runSlalomFaster()` は最速、`ADJUST::modeExec()` は `adjust_set` のセットを選びます。`search_speed` だけはどのセットでも探索のセットの値です（最短の曲がり角の速度と `rotate()` の上限に使う）
+- キー：最短・最速のキーは探索のキーに `_fast`・`_faster` を付けたものです。速度と直進区間の加速度だけは別の名前（`max_speed`・`max_speed_faster`・`fast_accel`・`fast_accel_faster`）です
+- 古いファイル：セットに分ける前の `/parameters.txt` には `_fast`・`_faster` のキーがありません。そのキーには、分ける前に共通だった値（探索のセットのキー。`fast_accel_faster` は `fast_accel`）を写します。写すのは写し元がファイルにあるときだけで、どちらもなければ `parameter.h` の初期値を使います
 
 ## §13 モード実行の共通処理
 

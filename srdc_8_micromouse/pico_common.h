@@ -20,17 +20,21 @@
 // 各.cppが使うヘッダをここでまとめて提供する(include-cleanerに使用中と判定させる)
 // IWYU pragma: begin_exports
 #include <Arduino.h>
-#include <AsyncTCP.h>
-#include <ESPAsyncWebServer.h>
 #include <FS.h>
-#include <WiFi.h>
 
 #include "SPIFFS.h"
+#include "parameter.h"  // 各種パラメータ定義(マクロのみ)。下のUSE_WEBを決めるので先に読む
+
+// Webのライブラリは使うときだけ読む。読まなければarduino-cliはライブラリをビルドしない
+#if USE_WEB
+#include <AsyncTCP.h>
+#include <ESPAsyncWebServer.h>
+#include <WiFi.h>
+#endif
 
 // 依存関係の順に並べているため、clang-formatで並べ替えない
 // clang-format off
-#include "parameter.h"      // 各種パラメータ定義(マクロのみ)
-#include "device.h"         // ピン定義 + デバイス制御関数
+#include "device.h"        // ピン定義 + デバイス制御関数
 #include "map_manager.h"    // 迷路/方向の型定義(t_local_direction 等)
 #include "run.h"            // 走行制御(t_local_direction を使用)
 #include "sensor.h"         // センサ

@@ -27,7 +27,7 @@ void paramWrite(void);
 void paramRead(void);
 void paramApply(void);
 void paramCommit(short old_maze_x, short old_maze_y);
-void paramPrint(void);
+void paramPrint(int group = -1);
 void paramSerialPoll(void);
 bool paramSet(const String & key, const String & value);
 int paramCount(void);

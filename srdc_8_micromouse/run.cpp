@@ -30,6 +30,28 @@ RUN::RUN()
   turn_enable = false;
 }
 
+void RUN::runSetSelect(t_run_set_id id, bool print)
+{
+  static const char * const name[RUN_SET_NUM] = {"search", "fast", "faster"};
+  t_run_set & s = run_set[id];
+  search_speed = run_set[RUN_SET_SEARCH].speed;
+  max_speed = s.speed;
+  search_accel = s.accel;
+  fast_accel = s.straight_accel;
+  slalom_speed = s.slalom_speed;
+  slalom_inner_ratio = s.slalom_inner_ratio;
+  slalom_outer_gain = s.slalom_outer_gain;
+  slalom_ramp_len = s.slalom_ramp_len;
+  slalom_tread_width = s.slalom_tread_width;
+  slalom_entry_extra = s.slalom_entry_extra;
+  slalom_exit_extra = s.slalom_exit_extra;
+  slalomParamUpdate(print ? name[id] : nullptr);
+  s.slalom_inner_ratio = slalom_inner_ratio;
+  s.slalom_outer_gain = slalom_outer_gain;
+  s.slalom_ramp_len = slalom_ramp_len;
+  s.slalom_offset = slalom_offset;
+}
+
 // 1kHzの制御割り込み(onTimer0)から呼ばれ、RUN::interrupt()で速度と壁制御を更新する
 void controlInterrupt(void) { g_run.interrupt(); }
 
@@ -502,20 +524,21 @@ void RUN::slalom(t_local_direction dir, float angle)
 // 区画境界から次の区画境界までを1動作で90度曲がる(設計メモ §3)
 void RUN::slalomCell(t_local_direction dir, bool show_phase)
 {
-  const int pre = max(0, (int)(HALF_SECTION - slalom_offset + 0.5f));
+  const int base = (int)(HALF_SECTION - slalom_offset + 0.5f);
+  // 旋回の入口と出口の位置を合わせるため、前後の直進にslalom_entry_extraとslalom_exit_extraを足す(設計メモ §3)
+  const int pre = max(0, base + slalom_entry_extra);
   if (show_phase) ledSet(LED_PHASE_STRAIGHT);
   if (pre > 0) oneStep(pre, (int)speed);
   if (show_phase) ledSet(LED_PHASE_SLALOM);
   slalom(dir, 90);
   if (show_phase) ledSet(LED_PHASE_STRAIGHT);
-  // 出口の偏りを打ち消すため、旋回後の直進にslalom_exit_extraを足す(設計メモ §3)
-  const int post = max(0, pre + slalom_exit_extra);
+  const int post = max(0, base + slalom_exit_extra);
   if (post > 0) oneStep(post, (int)speed);
 }
 
 // スラロームの形のパラメータを範囲内に収め、90度旋回の張り出しslalom_offsetを、slalomProfile()の
 // fを数値積分して求める(設計メモ §3)
-void RUN::slalomParamUpdate(void)
+void RUN::slalomParamUpdate(const char * label)
 {
   if ((slalom_inner_ratio < 0.0f) || (slalom_inner_ratio > SLALOM_INNER_RATIO_MAX)) {
     slalom_inner_ratio = SLALOM_INNER_RATIO_INIT;
@@ -545,11 +568,13 @@ void RUN::slalomParamUpdate(void)
     s_out += ds;
   }
   slalom_offset = (float)fwd;
-  // 前後対称なのでfwdとsideは一致する(確認用に両方出す)
+  if (label == nullptr) return;
+  // 前後対称なのでfwdとsideは一致する(確認用に両方出す)。行の頭の形はgui_simが読むので変えない
   Serial.printf(
-    "slalom_offset = %.1f mm (side %.1f mm, len %.1f mm)\r\n", slalom_offset, side, s_total);
+    "slalom_offset = %.1f mm (%s, side %.1f mm, len %.1f mm)\r\n", slalom_offset, label, side,
+    s_total);
   if (slalom_offset > HALF_SECTION) {
-    Serial.println("warning: slalom_offset exceeds HALF_SECTION");
+    Serial.printf("warning: slalom_offset(%s) exceeds HALF_SECTION\r\n", label);
   }
 }
 

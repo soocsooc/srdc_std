@@ -14,10 +14,14 @@
 
 #include "pico_common.h"
 
+volatile bool g_mode_running = false;
+
+// USE_WEBが0なら、以下はビルドしない(parameter.h)
+#if USE_WEB
+
 #define AP_MODE
 
 AsyncWebServer server(80);
-volatile bool g_mode_running = false;
 
 #ifdef AP_MODE
 const char * ssid = "SRDC_STD";
@@ -147,7 +151,7 @@ static String htmlSensorValueSection(void)
 
 // nameがkey、初期値がvalueの入力欄1つのHTMLを返す。nameはparameters.txtのキーと同じにする
 // (保存時にparamSet()へそのまま渡すため)
-static String inputBox(const char * key, const String & value)
+static String inputBox(const String & key, const String & value)
 {
   return String("<input name=\"") + key + "\" type=\"text\" size=\"10\" value=" + value + ">";
 }
@@ -258,74 +262,95 @@ static String htmlGoalParameterSection(void)
   return html;
 }
 
-// 加減速パラメータ(直進・rotate()・最短走行の直進)の入力欄のHTMLを返す
-static String htmlAccelParameterSection(void)
+// 走行パラメータのセット(探索・最短・最速)の接尾辞。スラロームのキーはslalom_*にこれを付ける(設計メモ §12)
+static const char * const RUN_SET_SUFFIX[RUN_SET_NUM] = {"", "_fast", "_faster"};
+
+// セットの表の1行。keys[id]が空のセットはその値を使わないので「-」を表示する
+static String runSetRow(
+  const char * label, const char * unit, const String keys[RUN_SET_NUM],
+  String (*value)(const t_run_set &))
 {
-  String html = R"HTML(<p><h2>Accel Parameter</h2></p>
+  String html = String("<tr><th>") + label + "</th>";
+  for (int id = 0; id < RUN_SET_NUM; id++) {
+    html += "<td>";
+    html += (keys[id].length() > 0) ? inputBox(keys[id], value(g_run.run_set[id])) : String("-");
+    html += "</td>";
+  }
+  return html + "<td>" + unit + "</td></tr>\n";
+}
+
+// スラロームの項目の行。キーはbaseにセットの接尾辞を付けたもの
+static String runSetSlalomRow(
+  const char * label, const char * unit, const char * base, String (*value)(const t_run_set &))
+{
+  String keys[RUN_SET_NUM];
+  for (int id = 0; id < RUN_SET_NUM; id++) keys[id] = String(base) + RUN_SET_SUFFIX[id];
+  return runSetRow(label, unit, keys, value);
+}
+
+// 走行パラメータのセット(速度・加減速度・スラローム)の入力欄と、計算した張り出しの表示のHTMLを返す
+static String htmlRunSetSection(void)
+{
+  String html = R"HTML(<p><h2>Run Parameter Set</h2></p>
+<p>探索はモード1〜3とモード4・5の復路、最短はモード4・5の往路、最速はモード8で使う。調整モードはAdjust setで選んだセット</p>
+<table align="center" border="1">
+<tr><th></th><th>Search</th><th>Fast</th><th>Faster</th><th></th></tr>
+)HTML";
+  const String speed_keys[RUN_SET_NUM] = {"search_speed", "max_speed", "max_speed_faster"};
+  const String accel_keys[RUN_SET_NUM] = {
+    "search_accel", "search_accel_fast", "search_accel_faster"};
+  const String straight_keys[RUN_SET_NUM] = {"", "fast_accel", "fast_accel_faster"};
+  html +=
+    runSetRow("Speed", "mm/s", speed_keys, [](const t_run_set & s) { return String(s.speed); });
+  html +=
+    runSetRow("Accel", "m/s^2", accel_keys, [](const t_run_set & s) { return String(s.accel, 3); });
+  html += runSetRow("Straight accel", "m/s^2", straight_keys, [](const t_run_set & s) {
+    return String(s.straight_accel, 3);
+  });
+  html += runSetSlalomRow("Slalom speed", "mm/s", "slalom_speed", [](const t_run_set & s) {
+    return String(s.slalom_speed);
+  });
+  html += runSetSlalomRow("Slalom inner ratio", "", "slalom_inner_ratio", [](const t_run_set & s) {
+    return String(s.slalom_inner_ratio, 3);
+  });
+  html += runSetSlalomRow("Slalom outer gain", "", "slalom_outer_gain", [](const t_run_set & s) {
+    return String(s.slalom_outer_gain, 3);
+  });
+  html += runSetSlalomRow("Slalom ramp len", "mm", "slalom_ramp_len", [](const t_run_set & s) {
+    return String(s.slalom_ramp_len, 1);
+  });
+  html += runSetSlalomRow(
+    "Slalom tread width", "mm(0ならtread_w)", "slalom_tread_w",
+    [](const t_run_set & s) { return String(s.slalom_tread_width, 2); });
+  html += runSetSlalomRow(
+    "Slalom entry extra", "mm", "slalom_entry_extra",
+    [](const t_run_set & s) { return String(s.slalom_entry_extra); });
+  html += runSetSlalomRow("Slalom exit extra", "mm", "slalom_exit_extra", [](const t_run_set & s) {
+    return String(s.slalom_exit_extra);
+  });
+  html += "<tr><th>Slalom offset(計算値)</th>";
+  for (int id = 0; id < RUN_SET_NUM; id++) {
+    html += "<td>" + String(g_run.run_set[id].slalom_offset, 1) + "</td>";
+  }
+  html += R"HTML(<td>mm</td></tr>
+</table>
+<br>
+<br>
+)HTML";
+  return html;
+}
+
+// セットに分けない走行パラメータ(超信地旋回・調整モードのセット・壁に当てる動作)の入力欄のHTMLを返す
+static String htmlCommonRunParameterSection(void)
+{
+  String html = R"HTML(<p><h2>Common Run Parameter</h2></p>
 <table align="center">
-<tr><th>Search accel</th><td>)HTML";
-  html += inputBox("search_accel", String(g_run.search_accel, 3));
-  html += R"HTML(</td></tr>
 <tr><th>Turn accel</th><td>)HTML";
   html += inputBox("turn_accel", String(g_run.turn_accel, 3));
-  html += R"HTML(</td></tr>
-<tr><th>Fast accel</th><td>)HTML";
-  html += inputBox("fast_accel", String(g_run.fast_accel, 3));
-  html += R"HTML(</td></tr>
-</table>
-<br>
-<br>
-)HTML";
-  return html;
-}
-
-// スラロームの速度・形状の入力欄と、計算した張り出しの表示のHTMLを返す
-static String htmlSlalomParameterSection(void)
-{
-  String html = R"HTML(<p><h2>Slalom Parameter</h2></p>
-<table align="center">
-<tr><th>Slalom speed</th><td>)HTML";
-  html += inputBox("slalom_speed", String(g_run.slalom_speed));
-  html += R"HTML(mm/s</td></tr>
-<tr><th>Slalom inner ratio</th><td>)HTML";
-  html += inputBox("slalom_inner_ratio", String(g_run.slalom_inner_ratio, 3));
-  html += R"HTML(</td></tr>
-<tr><th>Slalom outer gain</th><td>)HTML";
-  html += inputBox("slalom_outer_gain", String(g_run.slalom_outer_gain, 3));
-  html += R"HTML(</td></tr>
-<tr><th>Slalom ramp len</th><td>)HTML";
-  html += inputBox("slalom_ramp_len", String(g_run.slalom_ramp_len, 1));
-  html += R"HTML(mm</td></tr>
-<tr><th>Slalom tread width</th><td>)HTML";
-  html += inputBox("slalom_tread_w", String(g_run.slalom_tread_width, 2));
-  html += R"HTML(mm(0ならtread_w)</td></tr>
-<tr><th>Slalom exit extra</th><td>)HTML";
-  html += inputBox("slalom_exit_extra", String(g_run.slalom_exit_extra));
-  html += R"HTML(mm</td></tr>
-<tr><th>Slalom offset(計算値)</th><td>)HTML";
-  html += String(g_run.slalom_offset, 1);
-  html += R"HTML(mm</td></tr>
-</table>
-<br>
-<br>
-)HTML";
-  return html;
-}
-
-// 速度パラメータ(探索・最短・uTurn)の入力欄のHTMLを返す
-static String htmlSpeedParameterSection(void)
-{
-  String html = R"HTML(<p><h2>Speed Parameter</h2></p>
-<table align="center">
-<tr><th>Search speed</th><td>)HTML";
-  html += inputBox("search_speed", String(g_run.search_speed));
-  html += R"HTML(mm/s</td></tr>
-<tr><th>max speed</th><td>)HTML";
-  html += inputBox("max_speed", String(g_run.max_speed));
-  html += R"HTML(mm/s</td></tr>
-<tr><th>max speed (mode 8)</th><td>)HTML";
-  html += inputBox("max_speed_faster", String(g_run.max_speed_faster));
-  html += R"HTML(mm/s</td></tr>
+  html += R"HTML(m/s^2</td></tr>
+<tr><th>Adjust set</th><td>)HTML";
+  html += inputBox("adjust_set", String(g_run.adjust_set));
+  html += R"HTML((0:Search 1:Fast 2:Faster)</td></tr>
 <tr><th>Uturn back len</th><td>)HTML";
   html += inputBox("uturn_back_len", String(g_run.uturn_back_len));
   html += R"HTML(mm</td></tr>
@@ -366,7 +391,7 @@ static String htmlModeSection(void)
 <tr><td>5</td><td>最短走行(スラローム版)。復路はモード3の探索で戻ってFlashへ保存</td></tr>
 <tr><td>6</td><td>Flash上のマップ情報(/map.txt)をボタン操作のみで消去。モータは動かさない</td></tr>
 <tr><td>7</td><td>調整メニューへ移行(モータOFF)</td></tr>
-<tr><td>8</td><td>最短走行(スラローム版)。直進区間をmax speed fasterまで加速し、往路だけ走る(Flashへは保存しない)</td></tr>
+<tr><td>8</td><td>最短走行(スラローム版)。直進区間を最速のセット(Faster)のSpeedまで加速し、往路だけ走る(Flashへは保存しない)</td></tr>
 </table>
 <p><h2>調整モード一覧(モード7から選択)</h2></p>
 <table align="center">
@@ -382,7 +407,9 @@ static String htmlModeSection(void)
 <tr><td>9</td><td>単発のスラローム旋回の確認(2区画直進した区画で曲がる)。張り出しをシリアルへ出力</td></tr>
 <tr><td>10</td><td>前センサ閾値の校正。機体の中心を区画境界に合わせて置き、次の区画の奥の壁あり→なし(2区画先の壁は残す)の順に「決定」で測り、平均をFRONT Thresholdへ保存</td></tr>
 <tr><td>11</td><td>Flashに保存した迷路(/map.txt)をシリアルモニタに表示。未知の壁は赤、仮想壁は黄</td></tr>
-<tr><td>)HTML" + String(ADJUST_MODE_EXIT) + R"HTML(</td><td>調整メニューを終了し走行モード選択へ戻る(「決定」の長押しでも戻る)</td></tr>
+<tr><td>)HTML" +
+         String(ADJUST_MODE_EXIT) +
+         R"HTML(</td><td>調整メニューを終了し走行モード選択へ戻る(「決定」の長押しでも戻る)</td></tr>
 </table>
 </div>
 )HTML";
@@ -405,17 +432,19 @@ static String htmlParameterNotes(void)
 <li><b>SIDE Threshold(Slalom)</b>: モード3用の側壁判定しきい値。大きすぎると壁を見落とし、小さすぎると無い壁を認識して誤ったUターン等になる。</li>
 <li><b>TIRE_DIAMETER</b>: 実際より大きい値にすると走行距離を過小評価し、目標距離に届く前に止めるべき所を通り過ぎてオーバーラン気味になる。小さい値だと逆に手前で止まる(アンダーラン)。直進(モード5など)で狙った距離とのズレを見て補正する。</li>
 <li><b>TREAD_WIDTH</b>: 実際より大きい値にすると回転量を過小に見積もり、90°回りきる前に旋回を止めてしまう(曲がり不足)。小さい値だと曲がりすぎる(オーバーターン)。720°旋回(モード2)で向きのズレを見て補正する。スラロームの旋回角もこの値で決まる。</li>
-<li><b>Search accel</b>: 直進の加減速の急さ(最短走行でも曲がり角・ゴールの前後の半区画はこの値)。大きいほど短い区間でも最高速に届きやすいが、急すぎるとスリップ・脱調しやすい。小さいと滑らかだが、短い区間では目標速度に届く前に距離を使い切り実効速度が落ちる。</li>
-<li><b>Turn accel</b>: <code>rotate()</code>(その場超信地旋回)の加減速の急さ。大きいほど短時間で回れるが、急だと機体が振られる/脱調しやすい。小さいとゆっくり確実だが旋回に時間がかかる。</li>
-<li><b>Fast accel</b>: 最短走行(モード4・5・8)で複数区画をまとめて走る直進の加減速の急さ。大きいほど最高速に早く届き、カーブ手前の減速も短くて済むが、急すぎるとスリップ・脱調しやすい。経路の時間の見積もりにも使う。</li>
+<li><b>Run Parameter Set</b>: 下のSpeed〜Slalom exit extraは、探索(Search)・最短(Fast)・最速(Faster)のセットごとに持つ。最短・最速の列を変えても探索の走りは変わらない。</li>
+<li><b>Speed</b>: 探索の列は迷路探索の巡航速度。大きいほど探索は速いが、壁センサの読み取りや姿勢制御が追いつかず衝突・誤判定のリスクが増える。モード4の旋回前後とモード2の探索では、半区画で止まり切れる速度(Accel 1.0では約425mm/s)に自動で抑えられる。この上限には最短・最速でも探索の列の値を使う。最短・最速の列は直線区間を走る最高速度。大きいほどタイムは縮むが、その分加速に必要な距離や、次のカーブ手前での減速が間に合うかの余裕が減る。</li>
+<li><b>Accel</b>: 半区画の加減速の急さ(探索の直進、最短・最速では曲がり角・ゴール・スタートの前後の半区画)。大きいほど短い区間でも最高速に届きやすいが、急すぎるとスリップ・脱調しやすい。小さいと滑らかだが、短い区間では目標速度に届く前に距離を使い切り実効速度が落ちる。</li>
+<li><b>Straight accel</b>: 最短・最速で複数区画をまとめて走る直進の加減速の急さ(探索では使わない)。大きいほど最高速に早く届き、カーブ手前の減速も短くて済むが、急すぎるとスリップ・脱調しやすい。経路の時間の見積もりにも使う。</li>
 <li><b>Slalom speed</b>: スラローム旋回中の並進速度(外輪の基準速度)。旋回の軌跡は速度によらないので、変えても曲がる位置は変わらない。速いほど遠心力でスリップしやすい。</li>
 <li><b>Slalom inner ratio</b>: 旋回の中央で内輪をSlalom speedの何倍まで落とすか(0〜0.9)。小さいほど小回りになり、張り出し(Slalom offset)が小さくなる。0でほぼ内輪を軸にした旋回。</li>
 <li><b>Slalom outer gain</b>: 旋回の中央で外輪をSlalom speedの何倍増しにするか(0〜1.0)。上げると同じ小回りのまま旋回が速く終わるが、外輪が速くなる分スリップしやすい。</li>
-<li><b>Slalom exit extra</b>: 旋回後の直進に足す距離[mm]。スラロームの出口が区画境界より手前に偏るとき、その分だけ正にする。続けて曲がるときのずれのたまり方が変わる。0なら旋回の前後で同じ距離。</li>
+<li><b>Slalom entry extra</b>: 旋回前の直進に足す距離[mm]。正にすると曲がり始める位置が前へ出る。旋回が区画境界より手前で始まり、内側に寄るとき正にする。0なら旋回前の直進はHALF_SECTION − slalom_offset。</li>
+<li><b>Slalom exit extra</b>: 旋回後の直進に足す距離[mm]。スラロームの出口が区画境界より手前に偏るとき、その分だけ正にする。続けて曲がるときのずれのたまり方が変わる。0なら旋回後の直進はHALF_SECTION − slalom_offset。</li>
 <li><b>Slalom ramp len</b>: 旋回の入口・出口で、外輪がこの距離[mm]を走る間に内輪を徐々に落とす/戻す。短いほど張り出しが小さいが、急に曲がり始めるため姿勢が乱れやすい。</li>
 <li><b>Slalom offset(計算値)</b>: 上の3つから計算した、区画中心から旋回の開始・終了点までの距離。区画境界から(90 − この値)mm直進してから曲がる。90を超えると区画内に収まらない。</li>
-<li><b>Search speed</b>: 迷路探索時の巡航速度。大きいほど探索は速いが、壁センサの読み取りや姿勢制御が追いつかず衝突・誤判定のリスクが増える。モード4の旋回前後とモード2の探索では、半区画で止まり切れる速度(Search accel 1.0では約425mm/s)に自動で抑えられる。</li>
-<li><b>max speed</b>: 最短走行(モード4・5)で直線区間を走る最高速度。モード8は代わりにmax speed fasterを使う。大きいほどタイムは縮むが、その分加速に必要な距離や、次のカーブ手前での減速が間に合うかの余裕が減る。</li>
+<li><b>Turn accel</b>: <code>rotate()</code>(その場超信地旋回)の加減速の急さ。全セット共通。大きいほど短時間で回れるが、急だと機体が振られる/脱調しやすい。小さいとゆっくり確実だが旋回に時間がかかる。</li>
+<li><b>Adjust set</b>: 調整モード(モード7のメニュー)で走るときに使うセット。0は探索、1は最短、2は最速。最短・最速の値をスラロームの確認(調整モード3・7・9)で合わせるときに切り替える。</li>
 <li><b>Uturn back len</b> / <b>Wall return len</b> / <b>Uturn speed</b>: 行き止まりUターン(90度旋回→バック→前進×2)とモード2・3のスタート位置合わせでのバック距離・前進距離と速度。バックは壁に確実に当てるため前進より長くし、壁からの位置は前進距離で決まる。</li>
 </ul>
 </div>
@@ -502,9 +531,8 @@ static String buildTopPageHtml(void)
   html += htmlSensorParameterSection();
   html += htmlTireParameterSection();
   html += htmlGoalParameterSection();
-  html += htmlAccelParameterSection();
-  html += htmlSlalomParameterSection();
-  html += htmlSpeedParameterSection();
+  html += htmlRunSetSection();
+  html += htmlCommonRunParameterSection();
   html += htmlFormEnd();
   html += htmlModeSection();
   html += htmlParameterNotes();
@@ -654,3 +682,5 @@ void webServerSetup(void)
   started = true;
   Serial.println("ESP32_WebServer start!");
 }
+
+#endif  // USE_WEB

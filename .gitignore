@@ -75,3 +75,6 @@ local_check/
 # Python のキャッシュ
 __pycache__/
 *.pyc
+
+# ローカルの練習用迷路の設定(parameter.h の迷路とゴールの初期値を上書きする)
+parameter_local.h

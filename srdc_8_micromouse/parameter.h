@@ -21,19 +21,44 @@
 // 1と2の*_INITはWeb UIとシリアルのsetで変えられ、保存した/parameters.txtの値が優先される。
 // ここの値を使うのは、保存値にそのキーがないときと、パラメータを初期化したときだけ(設計メモ §12)
 
+// 手元だけの設定。同じフォルダにparameter_local.h(gitの管理外)があれば先に読み、そこで#defineした
+// 迷路の大きさとゴール(下の6つ)とUSE_WEBを、ここの値より優先する(STEP8_GUIDE.md §9)
+#if __has_include("parameter_local.h")
+#include "parameter_local.h"
+#endif
+
+// Web調整(調整モード1)を使うなら1。0ならwebserver.cppの中身と、WiFi・AsyncTCP・ESPAsyncWebServerの
+// ライブラリをビルドに入れない
+#ifndef USE_WEB
+#define USE_WEB 0
+#endif
+
 // ======== 1. 走行環境に合わせて必ず変えるもの ========
 
 // ---- 迷路 ----
+// ここには競技の規定(16×16区画、ゴールは中央の4区画)を書く。練習用の迷路はparameter_local.hで変える
 
 // 迷路の大きさ[区画]。Web UIで2〜MAZESIZE_MAXの範囲で変更できる(設計メモ §9)
-#define MAZESIZE_X_INIT 4
-#define MAZESIZE_Y_INIT 8
+#ifndef MAZESIZE_X_INIT
+#define MAZESIZE_X_INIT 16
+#endif
+#ifndef MAZESIZE_Y_INIT
+#define MAZESIZE_Y_INIT 16
+#endif
 
 // ゴール区画。(GOAL_X,GOAL_Y)と(GOAL_X2,GOAL_Y2)を対角とする長方形(設計メモ §9)
-#define GOAL_X_INIT 0
+#ifndef GOAL_X_INIT
+#define GOAL_X_INIT 7
+#endif
+#ifndef GOAL_Y_INIT
 #define GOAL_Y_INIT 7
-#define GOAL_X2_INIT 0
-#define GOAL_Y2_INIT 7
+#endif
+#ifndef GOAL_X2_INIT
+#define GOAL_X2_INIT 8
+#endif
+#ifndef GOAL_Y2_INIT
+#define GOAL_Y2_INIT 8
+#endif
 
 // ---- 壁センサ ----
 // 下の基準値・閾値には判定時にSEN_RATIOの倍率を掛ける
@@ -48,12 +73,12 @@
 
 // 機体が左右の中央にあるときの横センサ値。壁制御の目標値。区画中心では光が柱に当たるので、
 // 前後にずらして光が壁に当たる位置で測る(設計メモ §14)
-#define REF_SEN_R_INIT 308
-#define REF_SEN_L_INIT 384
+#define REF_SEN_R_INIT 523
+#define REF_SEN_L_INIT 430
 
 // 壁があると判断する閾値
-#define TH_SEN_R_INIT 101
-#define TH_SEN_L_INIT 130
+#define TH_SEN_R_INIT 204
+#define TH_SEN_L_INIT 268
 // 前センサは区画境界で判定する。上のSEN_F_WALL/NOWALL_INIT(境界で前壁301、2区画先の壁だけなら27)の平均。
 // 調整モード10で測ると、壁あり/なしの平均で上書きされる(設計メモ §7)
 #define TH_SEN_F_INIT 164
@@ -62,7 +87,7 @@
 // モード2用とモード3用。速度が違うため別の値にしてある
 // 実機で合わせた値。区画境界で前壁を見たときの値(SEN_F_WALL_INITの301)より少し小さい
 #define TH_SEN_F_APPROACH_INIT 285
-#define TH_SEN_F_APPROACH_SLALOM_INIT 285
+#define TH_SEN_F_APPROACH_SLALOM_INIT 300
 
 // モード3の横壁の閾値(th_sen_r/l_slalom)の初期値はTH_SEN_R/L_INITと同じ(設計メモ §5)
 
@@ -76,22 +101,22 @@
 
 // スラロームの旋回角の計算に使うトレッド幅[mm]。0ならTREAD_WIDTHと同じ値を使う。曲がりながら走るときの
 // 実際のトレッド幅は超信地旋回のときと違うことがあるので別に持つ。旋回の終わりで曲がりすぎるなら小さくする(設計メモ §3)
-// 96は実機で合わせた値
 #define SLALOM_TREAD_WIDTH_INIT 96
 
 #define CON_WALL_KP_INIT 0.5  // 壁制御の比例ゲイン
 // 壁制御の微分ゲイン。kd / kp は「何mm先の誤差を見越して補正するか」にあたる(STEP8_GUIDE.md §6)。
-// 0ならP制御と同じ。1は実機で合わせた値。シミュレータ(gui_sim)では、15以上で蛇行が増えた
-#define CON_WALL_KD_INIT 1.0
+// 0ならP制御と同じ。シミュレータ(gui_sim)では、15以上で蛇行が増えた
+#define CON_WALL_KD_INIT 0.0
 #define CON_WALL_D_WINDOW_MS 60  // D項で誤差の差をとる間隔[ms]
 #define CON_WALL_D_HOLD_MM 20  // 制御に使う壁が変わってからD項を止めておく距離[mm]
 
 // ---- 速さと加減速 ----
 
+// 探索のセットの値。最短・最速のセットは下の「最短・最速のセット」(設計メモ §12)
 #define SEARCH_SPEED_INIT 400       // 探索の速度[mm/s]
 #define MAX_SPEED_INIT 1000         // 最短走行の最高速度[mm/s]
 #define MAX_SPEED_FASTER_INIT 1500  // モード8の最短走行の最高速度[mm/s]
-#define SEARCH_ACCEL_INIT 1.0       // 直進の加速度[m/s^2]
+#define SEARCH_ACCEL_INIT 1.0       // 半区画の加減速度[m/s^2]
 #define FAST_ACCEL_INIT 2.5         // 最短走行の直進区間の加速度[m/s^2]
 #define TURN_ACCEL_INIT 1.0         // 超信地旋回の加速度[m/s^2]
 
@@ -108,9 +133,41 @@
 #define SLALOM_OUTER_GAIN_INIT 0.2
 #define SLALOM_RAMP_LEN_INIT 30.0
 
+// slalomCell()の旋回前の直進に足す距離[mm]。正にすると曲がり始める位置が前へ出る。旋回が区画境界より
+// 手前で始まり、内側に寄るとき正にする。0なら旋回前の直進はHALF_SECTION − slalom_offset(設計メモ §3)
+#define SLALOM_ENTRY_EXTRA_INIT 0
+
 // slalomCell()の旋回後の直進に足す距離[mm]。スラロームの出口が手前に偏るとき、その分だけ正にする。
-// 0なら旋回の前後で同じ距離。シミュレータ(gui_sim)では2mmで出口の偏りが打ち消された(設計メモ §3)
+// 0なら旋回後の直進はHALF_SECTION − slalom_offset。シミュレータ(gui_sim)では2mmで出口の偏りが打ち消された(設計メモ §3)
 #define SLALOM_EXIT_EXTRA_INIT 0
+
+// ---- 最短・最速のセット ----
+
+// 最短(モード4・5の往路)と最速(モード8)で使う半区画の加減速度とスラロームの値(設計メモ §12)。
+// 初期値は探索のセットと同じ。直進区間の最高速度はMAX_SPEED_INIT・MAX_SPEED_FASTER_INIT、
+// 最短の直進区間の加速度はFAST_ACCEL_INIT
+// 最短
+#define SEARCH_ACCEL_FAST_INIT SEARCH_ACCEL_INIT
+#define SLALOM_SPEED_FAST_INIT SLALOM_SPEED_INIT
+#define SLALOM_INNER_RATIO_FAST_INIT SLALOM_INNER_RATIO_INIT
+#define SLALOM_OUTER_GAIN_FAST_INIT SLALOM_OUTER_GAIN_INIT
+#define SLALOM_RAMP_LEN_FAST_INIT SLALOM_RAMP_LEN_INIT
+#define SLALOM_TREAD_WIDTH_FAST_INIT SLALOM_TREAD_WIDTH_INIT
+#define SLALOM_ENTRY_EXTRA_FAST_INIT SLALOM_ENTRY_EXTRA_INIT
+#define SLALOM_EXIT_EXTRA_FAST_INIT SLALOM_EXIT_EXTRA_INIT
+// 最速
+#define SEARCH_ACCEL_FASTER_INIT SEARCH_ACCEL_INIT
+#define FAST_ACCEL_FASTER_INIT FAST_ACCEL_INIT
+#define SLALOM_SPEED_FASTER_INIT SLALOM_SPEED_INIT
+#define SLALOM_INNER_RATIO_FASTER_INIT SLALOM_INNER_RATIO_INIT
+#define SLALOM_OUTER_GAIN_FASTER_INIT SLALOM_OUTER_GAIN_INIT
+#define SLALOM_RAMP_LEN_FASTER_INIT SLALOM_RAMP_LEN_INIT
+#define SLALOM_TREAD_WIDTH_FASTER_INIT SLALOM_TREAD_WIDTH_INIT
+#define SLALOM_ENTRY_EXTRA_FASTER_INIT SLALOM_ENTRY_EXTRA_INIT
+#define SLALOM_EXIT_EXTRA_FASTER_INIT SLALOM_EXIT_EXTRA_INIT
+
+// 調整モードで使うセット(0:探索、1:最短、2:最速)
+#define ADJUST_SET_INIT 0
 
 // ---- 壁に当てる動作 ----
 
@@ -195,6 +252,8 @@
 #define SLALOM_INNER_RATIO_MAX 0.9
 #define SLALOM_OUTER_GAIN_MAX 1.0
 #define SLALOM_RAMP_LEN_MAX 150.0
+#define SLALOM_ENTRY_EXTRA_MIN -20
+#define SLALOM_ENTRY_EXTRA_MAX 30
 #define SLALOM_EXIT_EXTRA_MIN -20
 #define SLALOM_EXIT_EXTRA_MAX 30
 

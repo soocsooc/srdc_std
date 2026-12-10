@@ -110,20 +110,18 @@ bool FAST::pathShow(int mode)
   short v_max;
   switch (mode) {
     case 4:
-      slalom = false;
-      v_max = g_run.max_speed;
-      break;
     case 5:
-      slalom = true;
-      v_max = g_run.max_speed;
+      slalom = (mode == 5);
+      g_run.runSetSelect(RUN_SET_FAST);
       break;
     case 8:
       slalom = true;
-      v_max = g_run.max_speed_faster;
+      g_run.runSetSelect(RUN_SET_FASTER);
       break;
     default:
       return false;
   }
+  v_max = g_run.max_speed;
 
   // 走行モードと同じく、保存した迷路のスタート区画から北向きで経路を作る
   mapCopy();
@@ -155,9 +153,10 @@ bool FAST::pathShow(int mode)
   return true;
 }
 
-// 既知の迷路情報から走行時間が最小の経路(ダイクストラ法)を作り、直進区間をまとめて走る
+// 既知の迷路情報から走行時間が最小の経路(ダイクストラ法)を作り、直進区間をまとめて走る。最短のセットを使う
 void FAST::run(short gx, short gy, short gx2, short gy2)
 {
+  g_run.runSetSelect(RUN_SET_FAST);
   t_global_direction glob_nextdir;
   int straight_count = 0;
   int turn_speed = g_run.stoppableSpeed(HALF_SECTION);  // 旋回・ゴール前後の速度
@@ -234,16 +233,18 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
   g_run.decelerate(HALF_SECTION, turn_speed);
 }
 
-// 既知の迷路情報から直進区間をまとめて最短走行(スラローム版)。直進の最高速度はmax_speed
+// 既知の迷路情報から直進区間をまとめて最短走行(スラローム版)。最短のセットを使う
 void FAST::runSlalom(short gx, short gy, short gx2, short gy2)
 {
+  g_run.runSetSelect(RUN_SET_FAST);
   runSlalomAt(gx, gy, gx2, gy2, g_run.max_speed);
 }
 
-// runSlalom()の直進の最高速度をmax_speed_fasterにしたもの。モード8(往路のみ)で使う(設計メモ §11)
+// runSlalom()を最速のセットで走るもの。モード8(往路のみ)で使う(設計メモ §11・§12)
 void FAST::runSlalomFaster(short gx, short gy, short gx2, short gy2)
 {
-  runSlalomAt(gx, gy, gx2, gy2, g_run.max_speed_faster);
+  g_run.runSetSelect(RUN_SET_FASTER);
+  runSlalomAt(gx, gy, gx2, gy2, g_run.max_speed);
 }
 
 // スラローム版の最短走行の本体。直進区間はv_max[mm/s]まで加速する。90度旋回はslalomCell()、

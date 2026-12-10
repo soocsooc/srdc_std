@@ -99,7 +99,7 @@ ESP32-DevKitC-32E（無印 ESP32）とモータドライバ EIC4311（SLA7078 �
 | 5 | `FAST::runSlalom()` | モード 4 の 90° 旋回を `slalomCell()` にしたもの。復路はモード 3 の走り方で探索 |
 | 6 | `mapErase()` | Flash の迷路情報を消去する。モータは動かさない。完了すると確認音が鳴る |
 | 7 | `ADJUST::menu()` | モータを無効にして調整メニューへ移る（§5） |
-| 8 | `FAST::runSlalomFaster()` | モード 5 の直進の最高速度を `max_speed_faster` にしたもの。往路だけ走り、ゴールで 180° 回転してゴールアピールをする。復路の探索はしない |
+| 8 | `FAST::runSlalomFaster()` | モード 5 を最速のセット（直進の最高速度は `max_speed_faster`、§9）で走るもの。往路だけ走り、ゴールで 180° 回転してゴールアピールをする。復路の探索はしない |
 
 ### 左手法（モード 1）の流れ
 
@@ -154,7 +154,7 @@ mapWrite()
 
 | 番号 | 関数 | 動作 |
 | --- | --- | --- |
-| 1 | `webServerSetup()` | Web サーバを起動する（§10）。起動の前にピッ、ピッと鳴る |
+| 1 | `webServerSetup()` | Web サーバを起動する（§10）。起動の前にピッ、ピッと鳴る。`USE_WEB` が 0 のときは、低い音を鳴らしてシリアルに `web disabled` と出すだけ |
 | 2 | `rotationCheck()` | 右 90° → 左 90° → 右 180° → 左 180° の順に旋回し（間に 0.2 秒ずつ止まる）、続けて右 90° を 8 回旋回する。トレッド幅の調整用 |
 | 3 | `circuitCheck()` | 4×4 の最外周を「2 区画直進 → `slalomCell()`」で周回する。スイッチを押すと角を曲がった後に止まる。直進中は LED `0b1001`、スラローム中は `0b0110` を点ける（[設計メモ §3](DESIGN_NOTES.md)） |
 | 4 | `straightToWallCheck()` | 前壁が見えるまで直進し、区画の中心で止まる。壁の PD 制御のゲイン調整用 |
@@ -261,7 +261,7 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 
 壁情報、歩数マップ、最短走行の経路は `map_manager.cpp` で扱います。
 
-- 迷路の大きさは `maze_x`／`maze_y`（2〜16、初期値は 4×8）です。Web UI の `MAZE SIZE` で変えられます（[設計メモ §9](DESIGN_NOTES.md)）
+- 迷路の大きさは `maze_x`／`maze_y`（2〜16、初期値は 16×16。§9 の `parameter_local.h` で変えられる）です。シリアルの `set` か Web UI の `MAZE SIZE` で変えられます（[設計メモ §9](DESIGN_NOTES.md)）
 - 壁は 1 区画を 1 バイト（北・東・南・西 各 2 ビット）で持ちます。値は `NOWALL`（0）／`WALL`（1）／`_UNKNOWN`（2）です
 - 初期状態は、全区画が未知、外周が壁、スタート区画の東が壁で北が壁なしです
 - `wallSet()`：自己位置の向きに応じて、今いる区画と隣の区画の壁を同時に書き込みます
@@ -286,6 +286,7 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 | `/parameters.txt` | パラメータ（「キー 値」の行）。Web・USB シリアルで変えた値はここに保存される |
 
 - パラメータは `param_table` にまとめてあります。読み込み時の扱いや、速度・加速度の妥当性チェックは [設計メモ §12](DESIGN_NOTES.md) を参照してください
+- parameter.h の迷路の大きさとゴールの初期値は、競技の規定（16×16 区画、中央の 4 区画）にしてあります。練習用の迷路に合わせるときは、parameter.h と同じフォルダに `parameter_local.h` を置き、`MAZESIZE_X_INIT`・`MAZESIZE_Y_INIT`・`GOAL_X_INIT`・`GOAL_Y_INIT`・`GOAL_X2_INIT`・`GOAL_Y2_INIT` を `#define` します。Web を使うときの `USE_WEB`（§10）もこのファイルで `1` にします。このファイルは `.gitignore` で git の管理から外してあり、main にも作業ブランチにも入りません
 - 保存した値は電源を切っても残り、書き込み直しても消えません。**理由がわからない不調が出たら、まず「決定」を押しながら起動して初期値に戻す**と切り分けが早くなります
 - Flash へ書き込む間は、制御・センサ・パルス生成の割り込みを止めます。書き込むのはモータを止めているときだけです
 
@@ -295,11 +296,27 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 
 | コマンド | 動作 |
 | --- | --- |
-| `list` | 全パラメータを「キー 値」で表示する |
+| `list [<分類>]` | パラメータを「キー 値」で表示する。分類を省くと全部、`0` はモードで変わらない値（センサ・迷路・`turn_accel`・`adjust_set`・U ターンなど）、`1`・`2`・`3` は探索・最短・最速のセット（下の「走行パラメータのセット」） |
 | `list_r`／`list_a` | 走行モード／調整モードの一覧を表示する |
 | `map` | Flash に保存した迷路を表示する（調整モード 11 と同じ表示。未知の壁は赤、仮想壁は黄） |
 | `path <モード番号>` | 最短走行のモード（4・5・8）が走る経路を、Flash に保存した迷路の上に表示する。経路の区画には出ていく向き（`^^`・`>>`・`vv`・`<<`）を緑で、ゴールに入る区画には `GG` を出す。推定時間と経路の列も出す。モータは動かさない |
 | `set <キー> <値>` | 値を設定して、すぐ反映・保存する。設定後の値を表示してブザーを鳴らす。範囲外なら初期値に戻ったことが表示でわかる |
+
+### 走行パラメータのセット
+
+速度・加速度・スラロームの値は探索・最短・最速の 3 つのセットに分けて持ちます（[設計メモ §12](DESIGN_NOTES.md)）。モード 1〜3 と、モード 4・5 の復路は探索、モード 4・5 の往路は最短、モード 8 は最速のセットで走ります。調整モードは `adjust_set` で選んだセットで走ります。
+
+| 項目 | 探索 | 最短 | 最速 |
+| --- | --- | --- | --- |
+| 速度 [mm/s] | `search_speed` | `max_speed` | `max_speed_faster` |
+| 半区画の加減速度 [m/s²] | `search_accel` | `search_accel_fast` | `search_accel_faster` |
+| 直進区間の加速度 [m/s²] | （使わない） | `fast_accel` | `fast_accel_faster` |
+| スラローム | `slalom_speed` など 7 項目 | 探索のキー＋`_fast` | 探索のキー＋`_faster` |
+
+- スラロームの 7 項目は `slalom_speed`・`slalom_inner_ratio`・`slalom_outer_gain`・`slalom_ramp_len`・`slalom_tread_w`・`slalom_entry_extra`・`slalom_exit_extra` です
+- 探索の速度 `search_speed` は、最短走行の曲がり角の速度と超信地旋回の上限にも使います。`turn_accel` と U ターンの値は共通です
+- どのキーもシリアルの `set` と Web の `Run Parameter Set`（§10）で変えられます
+- セットに分ける前に保存した `/parameters.txt` を読むと、最短・最速の追加のキーには探索の値（`fast_accel_faster` は `fast_accel`）が入ります
 
 ---
 
@@ -307,13 +324,16 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 
 `webserver.cpp` の Web サーバは調整モード 1 で起動します。
 
+Web サーバをビルドに入れるのは、`USE_WEB` が 1 のときだけです。parameter.h では 0 にしてあり、そのときは `webserver.cpp` の中身と、Wi-Fi・AsyncTCP・ESPAsyncWebServer のライブラリをビルドしません（Flash の使用量は約 105 万バイトから約 38 万バイトに減ります）。使うときは `parameter_local.h`（§9）に `#define USE_WEB 1` を書きます。
+
 - アクセスポイントの SSID は `SRDC_STD`、パスワードは `12345678` です。ブラウザで `http://192.168.4.1` を開きます
 - 電池電圧とセンサ値（`SIDE VALUE`／`FRONT VALUE`）を表示します。`FRONT VALUE` は前センサの値です
 - パラメータを変えて Enter か Save を押すと、すぐ反映して Flash に保存します。入力欄の名前は `/parameters.txt` のキーと同じです
   - `Sensor Parameter`：`Sensor ratio` と、REF・しきい値のベース値。括弧内に倍率を掛けた実際の値を表示します。`FRONT measured` 行は調整モード 10 の測定値です（表示のみ）
   - `FRONT Approach Threshold`／`FRONT Approach Threshold(Slalom)`：モード 2・3 の到達しきい値（前センサの値と比べる）
   - `SIDE Threshold(Slalom)`：モード 3 の側壁しきい値
-  - `Slalom Parameter`：`Slalom speed`・`Slalom inner ratio`・`Slalom outer gain`・`Slalom ramp len`・`Slalom tread width`・`Slalom exit extra` と、計算した `Slalom offset`
+  - `Run Parameter Set`：走行パラメータのセット（§9）。行が項目（`Speed`・`Accel`・`Straight accel`・スラロームの 7 項目）、列が `Search`（探索）・`Fast`（最短）・`Faster`（最速）です。最後の行はセットごとに計算した `Slalom offset`（表示のみ）です
+  - `Common Run Parameter`：セットに分けない値。`Turn accel`・`Adjust set`（調整モードで使うセット）と、U ターンの `Uturn back len`・`Wall return len`・`Uturn speed`
   - `GOAL Parameter`：迷路の大きさ（`MAZE SIZE`）とゴールの対角 2 座標（`AXIS`／`AXIS2`）。迷路の大きさを変えて保存すると迷路情報を消去します
 - 迷路図（`Maze Map`）、走行モード・調整モードの一覧、各パラメータの効果の目安も表示します
 - センサ値の表示には、リクエストごとに直近 5 個のメディアンを使います。Wi-Fi の影響で残る大きめの外れ値を表示から除くためで、制御に使う値は変えていません
@@ -339,9 +359,9 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 4. 壁制御のゲイン（調整モード 4）：壁際に置き、3〜4 区画で中央に寄るよう `Gain` を合わせます。寄るときに行き過ぎて蛇行するなら `Gain D` を上げます
 5. タイヤ径（調整モード 5）：`新しい径 = 今の径 × 実際の距離 / 目標の距離` で直し、誤差 1mm 以下になるまで繰り返します
 6. トレッド幅（調整モード 2）：`新しい幅 = 目標の角度 / 実際の角度 × 今の幅` で直します
-7. スラローム（調整モード 3・9・7）：旋回が区画に収まり、つなぎで脱調しないよう、`Slalom inner ratio`・`Slalom ramp len`・`Slalom outer gain` を合わせます。`Slalom offset` が 90mm を超えないようにします
+7. スラローム（調整モード 3・9・7）：旋回が区画に収まり、つなぎで脱調しないよう、`Slalom inner ratio`・`Slalom ramp len`・`Slalom outer gain` を合わせます。`Slalom offset` が 90mm を超えないようにします。調整モードは `adjust_set` で選んだセットで走るので、最短・最速のセットを合わせるときは `set adjust_set 1`（最短）か `set adjust_set 2`（最速）にします（§9）
 8. モード 2・3 の到達しきい値（調整モード 8）：距離と前センサの値を測り、区画境界（壁の表面まで 174mm）での値を `FRONT Approach Threshold` に入れます
-9. ゴール座標：Web の `AXIS`／`AXIS2` で指定します。初期値は練習用の 4×8 で (0,7)-(0,7)、大会の 16×16 なら中央 4 区画の (7,7)-(8,8) です。新しい迷路を走る前に、モード 6 で迷路情報を消します
+9. ゴール座標：シリアルの `set goal_x` などか、Web の `AXIS`／`AXIS2` で指定します。初期値は大会の 16×16 の中央 4 区画 (7,7)-(8,8) で、練習用の迷路の値は `parameter_local.h`（§9）で変えられます。新しい迷路を走る前に、モード 6 で迷路情報を消します
 
 ### 各パラメータの効果の目安
 
@@ -362,7 +382,8 @@ Web ページの最下部にも同じ内容を表示しています。
 | `Slalom ramp len` | 滑らかに曲がり始めるが、張り出しが大きくなる | 張り出しは小さいが、急に曲がり始めて姿勢が乱れやすい |
 | `Slalom outer gain` | 同じ形のまま早く曲がり終わるが、外輪がスリップしやすい | 外輪は増速しない（0） |
 | `Slalom tread width` | 旋回の角度が大きくなり、張り出しも大きくなる | 旋回の角度が小さくなる。0 なら `TREAD_WIDTH` と同じ |
-| `Slalom exit extra`（`slalom_exit_extra`） | 旋回後の直進が長くなり、次の動作を始める位置が前へ出る | 旋回後の直進が短くなる。0 なら旋回の前後で同じ距離 |
+| `Slalom entry extra`（`slalom_entry_extra`） | 旋回前の直進が長くなり、曲がり始める位置が前へ出る | 旋回前の直進が短くなる。0 なら旋回前の直進は `HALF_SECTION − slalom_offset` |
+| `Slalom exit extra`（`slalom_exit_extra`） | 旋回後の直進が長くなり、次の動作を始める位置が前へ出る | 旋回後の直進が短くなる。0 なら旋回後の直進は `HALF_SECTION − slalom_offset` |
 | `Slalom speed` | 早く曲がり終わるが、遠心力でスリップしやすい（軌跡は変わらない） | 確実だが時間がかかる |
 | `Sensor ratio` | REF としきい値がまとめて大きくなる | まとめて小さくなる |
 | `Search speed` | 探索は速いが、センサや壁制御が追いつかず衝突しやすい | 安定するが時間がかかる |
@@ -379,28 +400,33 @@ Web ページの最下部にも同じ内容を表示しています。
 | `TIRE_DIAMETER_INIT` | 51.66 | タイヤ径 [mm] |
 | `TREAD_WIDTH_INIT` | 100 | トレッド幅 [mm] |
 | `PULSE_PER_REV` | 400 | モータ 1 回転あたりのパルス数 |
-| `REF_SEN_R_INIT`／`REF_SEN_L_INIT` | 308／384 | 横センサの目標値 |
-| `TH_SEN_R_INIT`／`TH_SEN_L_INIT` | 101／130 | 横センサの壁ありなしのしきい値 |
+| `REF_SEN_R_INIT`／`REF_SEN_L_INIT` | 523／430 | 横センサの目標値 |
+| `TH_SEN_R_INIT`／`TH_SEN_L_INIT` | 204／268 | 横センサの壁ありなしのしきい値 |
 | `TH_SEN_F_INIT` | 164 | 前センサの壁ありなしのしきい値 |
 | `SEN_F_WALL_INIT`／`SEN_F_NOWALL_INIT` | 301／27 | 調整モード 10 の測定値（記録用） |
 | `TH_SEN_F_APPROACH_INIT` | 285 | モード 2 の到達しきい値（前センサの値） |
-| `TH_SEN_F_APPROACH_SLALOM_INIT` | 285 | モード 3 の到達しきい値（前センサの値） |
+| `TH_SEN_F_APPROACH_SLALOM_INIT` | 300 | モード 3 の到達しきい値（前センサの値） |
 | （`th_sen_r/l_slalom` の初期値） | `TH_SEN_R/L_INIT` と同じ | モード 3 の側壁しきい値 |
 | `SEN_RATIO_INIT` | 100 | センサのベース値に掛ける倍率 [%] |
-| `MAZESIZE_X/Y_INIT` | 4／8 | 迷路の大きさ [区画] |
-| `GOAL_X/Y_INIT`／`GOAL_X2/Y2_INIT` | 0, 7／0, 7 | ゴール区画（対角 2 座標） |
+| `MAZESIZE_X/Y_INIT` | 16／16 | 迷路の大きさ [区画]。`parameter_local.h` で変えられる（§9） |
+| `GOAL_X/Y_INIT`／`GOAL_X2/Y2_INIT` | 7, 7／8, 8 | ゴール区画（対角 2 座標）。`parameter_local.h` で変えられる（§9） |
+| `USE_WEB` | 0 | 1 なら Web サーバ（§10）をビルドに入れる。`parameter_local.h` で変えられる |
 | `CON_WALL_KP_INIT` | 0.5 | 壁の PD 制御の比例ゲイン |
-| `CON_WALL_KD_INIT` | 1.0 | 壁の PD 制御の微分ゲイン（0 なら P 制御と同じ） |
-| `SEARCH_ACCEL_INIT` | 1.0 | 直進の加速度 [m/s²] |
+| `CON_WALL_KD_INIT` | 0.0 | 壁の PD 制御の微分ゲイン（0 なら P 制御と同じ） |
+| `SEARCH_ACCEL_INIT` | 1.0 | 探索のセットの半区画の加減速度 [m/s²] |
 | `TURN_ACCEL_INIT` | 1.0 | `rotate()` の加速度 [m/s²] |
-| `FAST_ACCEL_INIT` | 2.5 | 最短走行で複数区画をまとめて走る直進の加速度 [m/s²] |
+| `FAST_ACCEL_INIT` | 2.5 | 最短のセットの直進区間の加速度 [m/s²] |
 | `SEARCH_SPEED_INIT` | 400 | 探索速度 [mm/s] |
 | `MAX_SPEED_INIT` | 1000 | 最短走行の最高速度 [mm/s] |
 | `MAX_SPEED_FASTER_INIT` | 1500 | モード 8 の最短走行の最高速度 [mm/s] |
 | `SLALOM_SPEED_INIT` | 550 | スラローム旋回中の速度 [mm/s] |
 | `SLALOM_INNER_RATIO_INIT`／`SLALOM_OUTER_GAIN_INIT`／`SLALOM_RAMP_LEN_INIT` | 0.2／0.2／30 | スラロームの形（`SLALOM_TREAD_WIDTH_INIT` の 96mm で張り出しは約 82mm） |
 | `SLALOM_TREAD_WIDTH_INIT` | 96（実機で合わせた値） | スラロームの旋回角に使うトレッド幅 [mm]。0 なら `tread_w` と同じ値を使う |
+| `SLALOM_ENTRY_EXTRA_INIT` | 0 | `slalomCell()` の旋回前の直進に足す距離 [mm]（−20〜30） |
 | `SLALOM_EXIT_EXTRA_INIT` | 0 | `slalomCell()` の旋回後の直進に足す距離 [mm]（−20〜30） |
+| `SEARCH_ACCEL_FAST_INIT`・`SLALOM_*_FAST_INIT` | 探索のセットと同じ | 最短のセットの半区画の加減速度とスラロームの値 |
+| `SEARCH_ACCEL_FASTER_INIT`・`FAST_ACCEL_FASTER_INIT`・`SLALOM_*_FASTER_INIT` | 探索のセット（`FAST_ACCEL_FASTER_INIT` は `FAST_ACCEL_INIT`）と同じ | 最速のセットの値 |
+| `ADJUST_SET_INIT` | 0 | 調整モードで使うセット（0：探索、1：最短、2：最速） |
 | `UTURN_BACK_LEN_INIT`／`WALL_RETURN_LEN_INIT`／`UTURN_SPEED_INIT` | 60／40／100 | 壁に当てるバックの距離・戻る前進の距離 [mm]・速度 [mm/s] |
 | `BATT_MIN` | 10000 | 低電圧の警告を出す電圧 [mV] |
 | `MIN_SPEED` | 30 | 最低速度 [mm/s] |
