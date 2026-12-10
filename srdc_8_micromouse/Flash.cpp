@@ -210,14 +210,14 @@ bool paramSet(const String & key, const String & value)
 }
 
 // パラメータから決まる値(1パルスの距離・センサの判定値・スラロームの張り出し)を作り直す。
-// 3つのセットの張り出しを計算し、最後に探索のセットを選んでおく(設計メモ §12)
+// 3つのセットの張り出しを計算して表示し、最後に探索のセットを選んでおく(設計メモ §12)
 void paramApply(void)
 {
   g_run.pulse = g_run.tire_diameter * PI / PULSE_PER_REV;
   g_sensor.applyRatio();
-  g_run.runSetSelect(RUN_SET_FASTER);
-  g_run.runSetSelect(RUN_SET_FAST);
-  g_run.runSetSelect(RUN_SET_SEARCH);
+  g_run.runSetSelect(RUN_SET_FASTER, true);
+  g_run.runSetSelect(RUN_SET_FAST, true);
+  g_run.runSetSelect(RUN_SET_SEARCH, true);
 }
 
 // paramSet()で値を変えた後に呼ぶ。迷路の大きさとゴールを検証し、大きさが変わっていたら迷路情報を

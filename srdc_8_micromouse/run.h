@@ -103,11 +103,13 @@ public:
   // 区画境界から次の区画境界までを1動作で90度曲がる(区画中心の前後slalom_offsetで旋回、設計メモ §3)
   // show_phase=trueなら、直進中とスラローム中でLEDの表示を変える(LED_PHASE_*、調整モード3・9)
   void slalomCell(t_local_direction dir, bool show_phase = false);
-  // スラロームの形のパラメータの範囲チェックとslalom_offsetの再計算
-  void slalomParamUpdate(void);
+  // スラロームの形のパラメータの範囲チェックとslalom_offsetの再計算。labelがnullptrでなければ、
+  // 計算したslalom_offsetをlabel(セット名)を付けてシリアルへ出す
+  void slalomParamUpdate(const char * label = nullptr);
   // セットの値を今の値へ写し、slalomParamUpdate()を呼ぶ。範囲外で初期値に戻した形の値と
-  // slalom_offsetはセットへ書き戻す(設計メモ §12)
-  void runSetSelect(t_run_set_id id);
+  // slalom_offsetはセットへ書き戻す(設計メモ §12)。printがtrueならslalom_offsetを表示する
+  // (パラメータを反映したparamApply()だけで使う。モードの開始ごとには出さない)
+  void runSetSelect(t_run_set_id id, bool print = false);
   // スラロームで使うトレッド幅[mm]。slalom_tread_widthが0ならtread_width
   double slalomTread(void) const
   {

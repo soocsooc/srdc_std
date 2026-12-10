@@ -30,8 +30,9 @@ RUN::RUN()
   turn_enable = false;
 }
 
-void RUN::runSetSelect(t_run_set_id id)
+void RUN::runSetSelect(t_run_set_id id, bool print)
 {
+  static const char * const name[RUN_SET_NUM] = {"search", "fast", "faster"};
   t_run_set & s = run_set[id];
   search_speed = run_set[RUN_SET_SEARCH].speed;
   max_speed = s.speed;
@@ -44,7 +45,7 @@ void RUN::runSetSelect(t_run_set_id id)
   slalom_tread_width = s.slalom_tread_width;
   slalom_entry_extra = s.slalom_entry_extra;
   slalom_exit_extra = s.slalom_exit_extra;
-  slalomParamUpdate();
+  slalomParamUpdate(print ? name[id] : nullptr);
   s.slalom_inner_ratio = slalom_inner_ratio;
   s.slalom_outer_gain = slalom_outer_gain;
   s.slalom_ramp_len = slalom_ramp_len;
@@ -537,7 +538,7 @@ void RUN::slalomCell(t_local_direction dir, bool show_phase)
 
 // スラロームの形のパラメータを範囲内に収め、90度旋回の張り出しslalom_offsetを、slalomProfile()の
 // fを数値積分して求める(設計メモ §3)
-void RUN::slalomParamUpdate(void)
+void RUN::slalomParamUpdate(const char * label)
 {
   if ((slalom_inner_ratio < 0.0f) || (slalom_inner_ratio > SLALOM_INNER_RATIO_MAX)) {
     slalom_inner_ratio = SLALOM_INNER_RATIO_INIT;
@@ -567,11 +568,13 @@ void RUN::slalomParamUpdate(void)
     s_out += ds;
   }
   slalom_offset = (float)fwd;
-  // 前後対称なのでfwdとsideは一致する(確認用に両方出す)
+  if (label == nullptr) return;
+  // 前後対称なのでfwdとsideは一致する(確認用に両方出す)。行の頭の形はgui_simが読むので変えない
   Serial.printf(
-    "slalom_offset = %.1f mm (side %.1f mm, len %.1f mm)\r\n", slalom_offset, side, s_total);
+    "slalom_offset = %.1f mm (%s, side %.1f mm, len %.1f mm)\r\n", slalom_offset, label, side,
+    s_total);
   if (slalom_offset > HALF_SECTION) {
-    Serial.println("warning: slalom_offset exceeds HALF_SECTION");
+    Serial.printf("warning: slalom_offset(%s) exceeds HALF_SECTION\r\n", label);
   }
 }
 
