@@ -18,8 +18,9 @@
 
 // 前センサの値がthを超えるか、max_lenに達したら終えるoneStep()(設計メモ §4)。
 // debug_log=trueでログを出し、スイッチですぐstop()できる。中断したらtrueを返す。
-// 前センサの値で終えたかどうかはlastThReached()で分かる
-bool RUN::oneStepDynamic(int max_len, int init_speed, int th, bool debug_log, int extend_len)
+// 前センサの値で終えたかどうかはlastThReached()で分かる。edge_originを渡すと壁切れ補正をする(設計メモ §17)
+bool RUN::oneStepDynamic(
+  int max_len, int init_speed, int th, bool debug_log, int extend_len, int edge_origin)
 {
   int obj_step, extend_step;
   unsigned long last_log_ms = 0;
@@ -36,12 +37,14 @@ bool RUN::oneStepDynamic(int max_len, int init_speed, int th, bool debug_log, in
   speedSet(speed, speed);
   obj_step = (int)((float)max_len * 2.0 / pulse);
   extend_step = (int)((float)extend_len * 2.0 / pulse);
+  edgeBegin(edge_origin, debug_log);
   controlInterruptStart();
 
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
     if (this->aborted) break;  // スイッチによる強制終了(ローカル変数のabortedとは別)
+    if (edgeCheck()) obj_step = (int)(((float)max_len - edge_shift) * 2.0 / pulse);
 
     const int f = g_sensor.sen_f.value;
     if (debug_log && ((millis() - last_log_ms) >= 20)) {

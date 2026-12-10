@@ -295,8 +295,8 @@ void RUN::accelerate(int len, int finish_speed)
   stay(finish_speed);
 }
 
-// 指定速度で一定距離を直進
-void RUN::oneStep(int len, int init_speed)
+// 指定速度で一定距離を直進。edge_originを渡すと壁切れ補正をする(設計メモ §17)
+void RUN::oneStep(int len, int init_speed, int edge_origin)
 {
   int obj_step;
 
@@ -309,12 +309,14 @@ void RUN::oneStep(int len, int init_speed)
   dirSet(MOT_FORWARD, MOT_FORWARD);
   speedSet(speed, speed);
   obj_step = (int)((float)len * 2.0 / pulse);
+  edgeBegin(edge_origin, false);
   controlInterruptStart();
 
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
     if (aborted) break;
+    if (edgeCheck()) obj_step = (int)(((float)len - edge_shift) * 2.0 / pulse);
     if (step_lr > obj_step) {
       break;
     }
@@ -363,6 +365,62 @@ void RUN::decelerate(int len, float init_speed)
   }
 
   stop();
+}
+
+// --- 壁切れ補正(設計メモ §17) ---------------------------------------------
+// 横壁が切れた瞬間の位置は、区画境界からedge_pos_r/l[mm]と決まっている。等速で走る間に見つけたら、
+// 一番近い区画の壁切れ位置とのずれのEDGE_GAIN倍だけ位置を直し、走行関数の目標距離を縮める(延ばす)
+
+// 走行関数の開始時に呼ぶ。originはカウンタが0の位置の区画境界からの距離[mm]
+void RUN::edgeBegin(int origin, bool log)
+{
+  edge_origin = origin;
+  edge_log = log;
+  edge_shift = 0.0f;
+  edge_last_k = INT_MIN;
+  edge_prev_r = g_sensor.sen_r.is_wall;
+  edge_prev_l = g_sensor.sen_l.is_wall;
+  // 開始時に見えている壁は、前の走行関数から続いているので、十分な長さがあるとみなす
+  edge_since_r = edge_since_l = -EDGE_WALL_MIN_LEN;
+}
+
+// 走行のループでstepGet()の後に呼ぶ。位置を直したらtrue(呼び出し側は目標のパルス数を作り直す)
+bool RUN::edgeCheck(void)
+{
+  if ((edge_origin == EDGE_ORIGIN_OFF) && !edge_log) return false;
+  // 左右が同じ位置で切れたときは、先に見た方だけで直す(edgeSide()が同じ区画で2回直さない)
+  const bool r = edgeSide(g_sensor.sen_r.is_wall, edge_prev_r, edge_since_r, edge_pos_r, 'R');
+  const bool l = edgeSide(g_sensor.sen_l.is_wall, edge_prev_l, edge_since_l, edge_pos_l, 'L');
+  return r || l;
+}
+
+// 片側の横壁を調べる。壁がEDGE_WALL_MIN_LEN以上続いてから切れたら壁切れとし、ずれがEDGE_WINDOW以内なら
+// edge_shiftを直してtrueを返す。edge_logなら、補正しないときも区画境界からの位置をSerialへ出す
+bool RUN::edgeSide(bool is_wall, bool & prev, int & since, short pos, char side)
+{
+  if (is_wall && !prev) since = step_lr_len;
+  const bool fell = prev && !is_wall && ((step_lr_len - since) >= EDGE_WALL_MIN_LEN);
+  prev = is_wall;
+  if (!fell) return false;
+
+  // ログの位置は補正を含まないカウンタの値で出す(edge_pos_r/lの測定用)。補正しない走行は区画境界から始まるとみなす
+  const int origin = (edge_origin == EDGE_ORIGIN_OFF) ? 0 : edge_origin;
+  if (edge_log) {
+    Serial.printf(
+      "edge %c len=%d pos=%d\r\n", side, step_lr_len,
+      ((origin + step_lr_len) % SECTION + SECTION) % SECTION);
+  }
+  if ((edge_origin == EDGE_ORIGIN_OFF) || (pos <= 0)) return false;
+
+  const float p = (float)(origin + step_lr_len) + edge_shift;  // 補正後の区画境界からの位置
+  const int k = (int)lroundf((p - pos) / SECTION);
+  if (k == edge_last_k) return false;
+  const float delta = (float)(k * SECTION + pos) - p;
+  if (fabsf(delta) > EDGE_WINDOW) return false;
+  edge_shift += EDGE_GAIN * delta;
+  edge_last_k = k;
+  if (edge_log) Serial.printf("edge %c delta=%.1f shift=%.1f\r\n", side, delta, edge_shift);
+  return true;
 }
 
 // len[mm]の減速で止まり切れる速度(search_speed上限)。decelerate()が減速し切れず急停止するのを防ぐ

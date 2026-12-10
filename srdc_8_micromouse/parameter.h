@@ -179,6 +179,13 @@
 // バックと前進の速度[mm/s]
 #define UTURN_SPEED_INIT 100
 
+// ---- 壁切れ補正(設計メモ §17) ----
+
+// 横壁が切れたと判定する位置[mm]。区画境界から測る。0なら、その側では補正しない。
+// 調整モード4のログ(edge R/L の pos)で測って決める
+#define EDGE_POS_R_INIT 0
+#define EDGE_POS_L_INIT 0
+
 // ======== 3. 基本的に変えないもの ========
 
 // ---- ハードウェアと迷路の規定 ----
@@ -212,6 +219,14 @@
 // モード3・5・8で、距離では区画境界に着いたが前壁のしきい値に届いていないときに延長する距離の上限[mm]
 // (設計メモ §4・§11)
 #define DYNAMIC_EXTEND_LEN 15
+
+// 壁切れ補正(設計メモ §17)。期待する位置とのずれがEDGE_WINDOW[mm]以内のときだけ、ずれのEDGE_GAIN倍だけ
+// 位置を直す。壁がEDGE_WALL_MIN_LEN[mm]以上続いてから切れたときだけ壁切れとみなす
+#define EDGE_WINDOW 10
+#define EDGE_GAIN 0.5f
+#define EDGE_WALL_MIN_LEN 20
+// 走行関数のedge_originに渡すと、壁切れ補正をしない
+#define EDGE_ORIGIN_OFF (-1)
 
 // ---- センサの読み取り ----
 

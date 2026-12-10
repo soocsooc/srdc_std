@@ -93,15 +93,16 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
 // 進んでfalseを返す(設計メモ §15)
 bool SEARCH::straightGuarded(int speed)
 {
-  g_run.oneStepDynamic(HALF_SECTION, speed, g_sensor.th_f_guard);
+  // 前半は区画境界から、後半は区画中心から走るので、壁切れ補正にはその位置を渡す(設計メモ §17)
+  g_run.oneStepDynamic(HALF_SECTION, speed, g_sensor.th_f_guard, false, 0, 0);
   // 止まった理由で分ける。センサの値を読み直すと、しきい値を超えて止まった後に値が戻っていることがある
   if (!g_run.lastThReached()) {
-    g_run.oneStep(HALF_SECTION, speed);
+    g_run.oneStep(HALF_SECTION, speed, HALF_SECTION);
     return false;
   }
 
   // 区画中心までの残りで止まる。止まり切れないときは、FRONT_GUARD_OVERRUN_MAXまで中心を越えて減速する
-  const int remain = HALF_SECTION - g_run.lastLenGet();
+  const int remain = HALF_SECTION - g_run.lastLenGet() - (int)lroundf(g_run.lastEdgeShift());
   const int brake = (int)(((double)speed * speed - (double)MIN_SPEED * MIN_SPEED) /
                           (2.0 * 1000.0 * g_run.search_accel));
   int len = (brake > remain) ? brake : remain;

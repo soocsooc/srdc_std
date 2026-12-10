@@ -103,6 +103,8 @@ static const t_param_entry param_table[] = {
   {"uturn_back_len", PARAM_SHORT, &g_run.uturn_back_len, UTURN_BACK_LEN_INIT, 1, SECTION},
   {"wall_return_len", PARAM_SHORT, &g_run.wall_return_len, WALL_RETURN_LEN_INIT, 1, SECTION},
   {"uturn_speed", PARAM_SHORT, &g_run.uturn_speed, UTURN_SPEED_INIT, SPEED_RANGE},
+  {"edge_pos_r", PARAM_SHORT, &g_run.edge_pos_r, EDGE_POS_R_INIT, 0, SECTION - 1},
+  {"edge_pos_l", PARAM_SHORT, &g_run.edge_pos_l, EDGE_POS_L_INIT, 0, SECTION - 1},
 };
 static const int PARAM_COUNT = sizeof(param_table) / sizeof(param_table[0]);
 

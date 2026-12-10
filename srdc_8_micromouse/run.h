@@ -77,6 +77,9 @@ public:
   short uturn_back_len;  // uTurn()のバック距離[mm]
   short wall_return_len;  // 壁に当てた後、区画中心へ戻る前進距離[mm](uTurn()・走行開始時)
   short uturn_speed;  // uTurn()のバック/前進の速度[mm/s]
+  // 横壁が切れたと判定する区画境界からの位置[mm]。0ならその側では壁切れ補正をしない(設計メモ §17)
+  short edge_pos_r;
+  short edge_pos_l;
   t_control con_wall;
 
   float tire_diameter;
@@ -100,7 +103,8 @@ public:
   // accは加減速の加速度[m/s^2]。0ならsearch_accel
   void straight(int len, int init_speed, int max_sp, int finish_speed, float acc = 0.0f);
   void accelerate(int len, int finish_speed);
-  void oneStep(int len, int init_speed);
+  // edge_originは、カウンタが0の位置が区画境界から何mmか。渡すと壁切れ補正をする(設計メモ §17)
+  void oneStep(int len, int init_speed, int edge_origin = EDGE_ORIGIN_OFF);
   void decelerate(int len, float init_speed);
   int stoppableSpeed(int len);
   void rotate(t_local_direction dir, int times);
@@ -125,8 +129,10 @@ public:
   // debug_log=trueでログを出し、スイッチで中断できる(中断したらtrue、設計メモ §4)
   // extend_lenを渡すと、max_lenを走り切った時点で前壁が見えていれば(前センサの値がth_wallを超えていれば)、
   // thを超えるまで最大extend_len[mm]延長する(設計メモ §4)
+  // edge_originはoneStep()と同じ。debug_log=trueなら、壁切れを見つけた位置もログに出す(設計メモ §17)
   bool oneStepDynamic(
-    int max_len, int init_speed, int th, bool debug_log = false, int extend_len = 0);
+    int max_len, int init_speed, int th, bool debug_log = false, int extend_len = 0,
+    int edge_origin = EDGE_ORIGIN_OFF);
   // 走行開始時に位置を合わせる。後ろの壁に当ててからwall_return_len前進する。
   // uTurn()と同じuturn_back_len/wall_return_len/uturn_speedを使う(設計メモ §6)
   void alignStartPosition(void);
@@ -136,10 +142,22 @@ public:
   int lastLenGet(void) const { return step_lr_len; }
   // 直前のoneStepDynamic()が、前センサの値がthを超えて終えたならtrue(距離の上限や中断ならfalse)
   bool lastThReached(void) const { return th_reached; }
+  // 直前の走行関数で壁切れ補正が直した距離[mm]。正なら、カウンタより先にいる(設計メモ §17)
+  float lastEdgeShift(void) const { return edge_shift; }
 
 private:
   int step_lr_len, step_lr;
   bool th_reached;
+  // 壁切れ補正の状態(設計メモ §17)。edgeBegin()で初期化し、走行のループでedgeCheck()を呼ぶ
+  int edge_origin;     // カウンタが0の位置の区画境界からの距離[mm]。EDGE_ORIGIN_OFFなら補正しない
+  bool edge_log;       // 見つけた壁切れをSerialへ出す
+  float edge_shift;    // 補正で直した距離の合計[mm]
+  int edge_last_k;     // 最後に補正した区画の番号。1区画で1回だけ補正する
+  bool edge_prev_r, edge_prev_l;    // 前回見た横壁の有無
+  int edge_since_r, edge_since_l;  // 横壁が見え始めた走行距離[mm]
+  void edgeBegin(int origin, bool log);
+  bool edgeCheck(void);
+  bool edgeSide(bool is_wall, bool & prev, int & since, short pos, char side);
   int step_l, step_r;
   volatile double turn_f;  // 旋回の強さ(0〜1)。interrupt()が外輪・内輪の速度に反映する
   volatile bool turn_enable;  // trueの間、interrupt()がturn_fで左右速度に差をつける

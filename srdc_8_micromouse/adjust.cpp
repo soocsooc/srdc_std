@@ -148,7 +148,8 @@ void ADJUST::straightSensorDiag(float section_check)  // 最大走行区画数(�
 }
 
 // 前壁が見えるまで直進し、区画中心で止まる(壁制御のゲイン調整用)。モード2と同じくth_approachで
-// 区画境界とみなしてdecelerate(HALF_SECTION)する。走行中はログを出し、スイッチで即停止できる(STEP8_GUIDE.md §5)
+// 区画境界とみなしてdecelerate(HALF_SECTION)する。走行中はログを出し、スイッチで即停止できる(STEP8_GUIDE.md §5)。
+// 壁切れ補正はせず、横壁が切れた位置だけをログに出す(設計メモ §17)
 void ADJUST::straightToWallCheck(void)
 {
   const int cruise_speed = g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる速度
@@ -370,7 +371,7 @@ void ADJUST::modeListPrint(void)
 #endif
     "2: rotation check (tread_w)",
     "3: circuit check (4x4 slalom lap)",
-    "4: straight to front wall (con_kp)",
+    "4: straight to front wall (con_kp, edge_pos)",
     "5: straight 3 sections (tire_d)",
     "6: adc view (serial)",
     "7: slalom sequence check",
@@ -416,7 +417,9 @@ unsigned char ADJUST::modeExec(unsigned char l_mode)
       circuitCheck();    // 4x4コース最外周をスラローム周回で確認
       break;
     case 4:
-      straightToWallCheck();  // 壁制御のゲインの調整用。壁際に置き、3〜4区画で中央に寄るよう合わせる
+      // 壁制御のゲインの調整用。壁際に置き、3〜4区画で中央に寄るよう合わせる。
+      // 横壁が途中で切れるように置くと、壁切れの位置(edge_pos_r/l)も測れる(設計メモ §17)
+      straightToWallCheck();
       break;
     case 5:
       straightCheck(7);  // タイヤ径の調整用。目標の手前で止まったら小さくする

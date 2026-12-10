@@ -175,7 +175,7 @@ mapWrite()
 | 12 | ― | 走行モードの選択に戻る（`ADJUST_MODE_EXIT`） |
 
 - 調整モード 3・4・5・7・8・9 は、走り出す前に後ろ壁に当てて区画の中心に合わせます。開始区画の後ろに壁を置いてください
-- 調整モード 4：`startAccelerate(HALF_SECTION)` の後、`oneStepDynamic()` で前壁が見えるまで直進します。前センサの値が `th_approach` を超えたところを区画境界とみなし、`decelerate(HALF_SECTION)` で区画の中心に止まります。速度はモード 2 と同じ `stoppableSpeed(HALF_SECTION)` です。走行中は `len/f` をシリアルに出し、スイッチで止められます。前壁がないときのため、距離の上限を 16 区画にしています
+- 調整モード 4：`startAccelerate(HALF_SECTION)` の後、`oneStepDynamic()` で前壁が見えるまで直進します。前センサの値が `th_approach` を超えたところを区画境界とみなし、`decelerate(HALF_SECTION)` で区画の中心に止まります。速度はモード 2 と同じ `stoppableSpeed(HALF_SECTION)` です。走行中は `len/f` をシリアルに出し、スイッチで止められます。前壁がないときのため、距離の上限を 16 区画にしています。横壁が切れたときは `edge R len=… pos=…` を出します（壁切れ補正はしません、[設計メモ §17](DESIGN_NOTES.md)）
 - 調整モード 8：センサでは止まらないようにして、`startAccelerate(HALF_SECTION)` の後に `2.05` 区画走り、半区画で減速して止まります。この距離は迷路の (0,0)〜(0,3) を壁で囲んだ環境（開始区画の中心から壁の表面まで 624mm）で、区画境界 (0,2)/(0,3) の少し先まで記録し、機体の先端（中心から約 55mm）と壁の間を約 20mm 残して止まるように決めた値です。ログの `len` は `startAccelerate()` の後（区画境界 (0,0)/(0,1)）から数えるので、壁の表面までの距離は 534 − `len` [mm] です。前壁のある区画へ入る区画境界（壁の表面まで 174mm）は `len`≈360 に当たり、ここでの値を `th_approach` にします。壁の距離を変えたら `adjust.cpp` の case 8 も変えます。走行中にスイッチを押すとすぐに止まり、その後の減速もしません
 - 調整モード 10：機体の中心を区画境界に合わせて置き、次の区画の奥（174mm 先）に壁を置いて、LED `0b0110` の状態で「決定」を押します。確認音の後、その壁を外して LED `0b1001` の状態で「決定」を押します。2 区画先の壁は置いたままにします。「次」を押すと中止し、何も保存しません
 
@@ -400,6 +400,7 @@ Web サーバをビルドに入れるのは、`USE_WEB` が 1 のときだけで
 6. トレッド幅（調整モード 2）：`新しい幅 = 目標の角度 / 実際の角度 × 今の幅` で直します
 7. スラローム（調整モード 3・9・7）：旋回が区画に収まり、つなぎで脱調しないよう、`Slalom inner ratio`・`Slalom ramp len`・`Slalom outer gain` を合わせます。`Slalom offset` が 90mm を超えないようにします。調整モードは `adjust_set` で選んだセットで走るので、最短・最速のセットを合わせるときは `set adjust_set 1`（最短）か `set adjust_set 2`（最速）にします（§9）
 8. モード 2・3 の到達しきい値（調整モード 8）：距離と前センサの値を測り、区画境界（壁の表面まで 174mm）での値を `FRONT Approach Threshold` に入れます
+   - 壁切れの位置（調整モード 4）：横壁が途中で切れるように並べて走らせ、ログの `edge R`／`edge L` の `pos` を、シリアルの `set edge_pos_r`／`set edge_pos_l` に入れます。何回か走らせて、ばらつきが数 mm に収まることを確かめます。0 のままなら壁切れ補正はしません（[設計メモ §17](DESIGN_NOTES.md)）
 9. ゴール座標：シリアルの `set goal_x` などか、Web の `AXIS`／`AXIS2` で指定します。初期値は大会の 16×16 の中央 4 区画 (7,7)-(8,8) で、練習用の迷路の値は `parameter_local.h`（§9）で変えられます。新しい迷路を走る前に、モード 6 で迷路情報を消します
 
 ### 各パラメータの効果の目安
@@ -467,6 +468,7 @@ Web ページの最下部にも同じ内容を表示しています。
 | `SEARCH_ACCEL_FASTER_INIT`・`FAST_ACCEL_FASTER_INIT`・`SLALOM_*_FASTER_INIT` | 探索のセット（`FAST_ACCEL_FASTER_INIT` は `FAST_ACCEL_INIT`）と同じ | 最速のセットの値 |
 | `ADJUST_SET_INIT` | 0 | 調整モードで使うセット（0：探索、1：最短、2：最速） |
 | `UTURN_BACK_LEN_INIT`／`WALL_RETURN_LEN_INIT`／`UTURN_SPEED_INIT` | 60／40／100 | 壁に当てるバックの距離・戻る前進の距離 [mm]・速度 [mm/s] |
+| `EDGE_POS_R_INIT`／`EDGE_POS_L_INIT` | 0／0 | 横壁が切れたと判定する区画境界からの位置 [mm]。0 なら壁切れ補正をしない |
 | `BATT_MIN` | 10000 | 低電圧の警告を出す電圧 [mV] |
 | `MIN_SPEED` | 30 | 最低速度 [mm/s] |
 | `HALF_SECTION`／`SECTION` | 90／180 | 半区画／1 区画 [mm] |

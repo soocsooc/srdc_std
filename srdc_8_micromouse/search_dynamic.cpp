@@ -71,7 +71,8 @@ void SEARCH::adachiDynamic(char gx, char gy, char gx2, char gy2)
 
     switch (g_map.nextDirGet(gx, gy, gx2, gy2, &glob_nextdir)) {
       case front:
-        g_run.oneStepDynamic(SECTION, cruise_speed, g_sensor.th_approach);
+        // 区画境界から走るので、壁切れ補正には0を渡す(設計メモ §17)
+        g_run.oneStepDynamic(SECTION, cruise_speed, g_sensor.th_approach, false, 0, 0);
         break;
       case right:
         g_run.decelerate(HALF_SECTION, cruise_speed);
@@ -148,8 +149,9 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
     const t_local_direction local_dir = g_map.nextDirGet(gx, gy, gx2, gy2, &glob_nextdir);
     switch (local_dir) {
       case front:
+        // 区画境界から走るので、壁切れ補正には0を渡す(設計メモ §17)
         g_run.oneStepDynamic(
-          SECTION, cruise_speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN);
+          SECTION, cruise_speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN, 0);
         break;
       case right:
       case left:
