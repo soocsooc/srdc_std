@@ -202,13 +202,13 @@
 
 ### 走行パラメータのセット
 
-速度・加速度・スラロームの値は、探索・最短・最速の 3 つのセット（`RUN::run_set[]`、`t_run_set`）に分けて持ちます。探索の旋回を変えずに最短だけスラロームを速くする、といった合わせ方ができます。
+速度・加速度・スラロームの値は探索・最短・最速の 3 つのセット（`RUN::run_set[]`、`t_run_set`）に分けて持ちます。探索の旋回を変えずに最短だけスラロームを速くする、といった合わせ方ができます。
 
 - セットの値：速度（探索は巡航の上限 `search_speed`、最短・最速は直進区間の最高速度 `max_speed`／`max_speed_faster`）、半区画の加減速度（`search_accel`）、直進区間の加速度（`fast_accel`。探索では使わない）、スラロームの 7 項目（`slalom_speed`・`slalom_inner_ratio`・`slalom_outer_gain`・`slalom_ramp_len`・`slalom_tread_w`・`slalom_entry_extra`・`slalom_exit_extra`）
 - 共通の値：`turn_accel`、`uturn_back_len`・`wall_return_len`・`uturn_speed`、壁制御のゲインなど
 - 使い分け：モード 1〜3 と、モード 4・5 の復路は探索のセット、モード 4・5 の往路は最短のセット、モード 8 は最速のセットです。調整モードは `adjust_set`（0：探索、1：最短、2：最速）で選んだセットを使います
-- 切り替え：`RUN::runSetSelect()` がセットの値を走行関数の読む変数（`search_accel`・`max_speed`・`slalom_inner_ratio` など）へ写し、`slalom_offset` を計算し直します。`MISC::modeExec()` の始めと復路の前は探索、`FAST::run()`・`runSlalom()` は最短、`runSlalomFaster()` は最速、`ADJUST::modeExec()` は `adjust_set` のセットを選びます。`search_speed` だけは、どのセットでも探索のセットの値です（最短の曲がり角の速度と `rotate()` の上限に使う）
-- キー：探索は今までのキー、最短・最速は探索のキーに `_fast`・`_faster` を付けたものです。速度と直進区間の加速度は今までのキー（`max_speed`・`max_speed_faster`・`fast_accel`）と、最速の `fast_accel_faster` です
+- 切り替え：`RUN::runSetSelect()` がセットの値を走行関数の読む変数（`search_accel`・`max_speed`・`slalom_inner_ratio` など）へ写し、`slalom_offset` を計算し直します。`MISC::modeExec()` の始めと復路の前は探索、`FAST::run()`・`runSlalom()` は最短、`runSlalomFaster()` は最速、`ADJUST::modeExec()` は `adjust_set` のセットを選びます。`search_speed` だけはどのセットでも探索のセットの値です（最短の曲がり角の速度と `rotate()` の上限に使う）
+- キー：最短・最速のキーは探索のキーに `_fast`・`_faster` を付けたものです。速度と直進区間の加速度だけは別の名前（`max_speed`・`max_speed_faster`・`fast_accel`・`fast_accel_faster`）です
 - 古いファイル：セットに分ける前の `/parameters.txt` には `_fast`・`_faster` のキーがありません。そのキーには、分ける前に共通だった値（探索のセットのキー。`fast_accel_faster` は `fast_accel`）を写します。写すのは写し元がファイルにあるときだけで、どちらもなければ `parameter.h` の初期値を使います
 
 ## §13 モード実行の共通処理

@@ -265,7 +265,7 @@ static String htmlGoalParameterSection(void)
 // 走行パラメータのセット(探索・最短・最速)の接尾辞。スラロームのキーはslalom_*にこれを付ける(設計メモ §12)
 static const char * const RUN_SET_SUFFIX[RUN_SET_NUM] = {"", "_fast", "_faster"};
 
-// セットの表の1行。keys[id]がnullptrのセットはその値を使わないので「-」を表示する
+// セットの表の1行。keys[id]が空のセットはその値を使わないので「-」を表示する
 static String runSetRow(
   const char * label, const char * unit, const String keys[RUN_SET_NUM],
   String (*value)(const t_run_set &))

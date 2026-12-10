@@ -32,7 +32,9 @@ typedef struct
 #define SPEED_RANGE MIN_SPEED, SPEED_SANITY_MAX
 #define ACCEL_RANGE 0.001f, ACCEL_SANITY_MAX
 
-// セットidのスラロームの7項目。キーはslalom_*に接尾辞sfxを付け、初期値はSLALOM_*<M>_INIT
+// セットidのスラロームの7項目。キーはslalom_*に接尾辞sfxを付け、初期値はSLALOM_*<M>_INIT。
+// 1項目を2行に並べた形を保つため、clang-formatで整形しない
+// clang-format off
 #define RUN_SET_SLALOM_PARAMS(sfx, id, M)                                                    \
   {"slalom_speed" sfx, PARAM_SHORT, &g_run.run_set[id].slalom_speed, SLALOM_SPEED##M##_INIT, \
    SPEED_RANGE},                                                                             \
@@ -48,6 +50,7 @@ typedef struct
    SLALOM_ENTRY_EXTRA##M##_INIT, SLALOM_ENTRY_EXTRA_MIN, SLALOM_ENTRY_EXTRA_MAX},            \
   {"slalom_exit_extra" sfx, PARAM_SHORT, &g_run.run_set[id].slalom_exit_extra,               \
    SLALOM_EXIT_EXTRA##M##_INIT, SLALOM_EXIT_EXTRA_MIN, SLALOM_EXIT_EXTRA_MAX}
+// clang-format on
 
 static const t_param_entry param_table[] = {
   {"ref_sen_r", PARAM_SHORT, &g_sensor.base.ref_r, REF_SEN_R_INIT, NO_CHECK},
@@ -57,8 +60,7 @@ static const t_param_entry param_table[] = {
   {"th_sen_f", PARAM_SHORT, &g_sensor.base.th_f, TH_SEN_F_INIT, NO_CHECK},
   {"sen_f_wall", PARAM_SHORT, &g_sensor.base.f_wall, SEN_F_WALL_INIT, NO_CHECK},
   {"sen_f_nowall", PARAM_SHORT, &g_sensor.base.f_nowall, SEN_F_NOWALL_INIT, NO_CHECK},
-  {"th_sen_f_approach", PARAM_SHORT, &g_sensor.base.th_approach, TH_SEN_F_APPROACH_INIT,
-   NO_CHECK},
+  {"th_sen_f_approach", PARAM_SHORT, &g_sensor.base.th_approach, TH_SEN_F_APPROACH_INIT, NO_CHECK},
   {"th_sen_f_approach_slalom", PARAM_SHORT, &g_sensor.base.th_approach_slalom,
    TH_SEN_F_APPROACH_SLALOM_INIT, NO_CHECK},
   {"th_sen_r_slalom", PARAM_SHORT, &g_sensor.base.th_r_slalom, TH_SEN_R_INIT, NO_CHECK},
@@ -77,8 +79,8 @@ static const t_param_entry param_table[] = {
   {"con_kp", PARAM_DOUBLE, &g_run.con_wall.kp, CON_WALL_KP_INIT, NO_CHECK},
   {"con_kd", PARAM_DOUBLE, &g_run.con_wall.kd, CON_WALL_KD_INIT, NO_CHECK},
   {"turn_accel", PARAM_FLOAT, &g_run.turn_accel, TURN_ACCEL_INIT, ACCEL_RANGE},
-  // 走行パラメータのセット(設計メモ §12)。探索は今までのキー、最短・最速はキーに_fast・_fasterを付ける。
-  // 速度と直進区間の加速度は、今までのキー(max_speed・max_speed_faster・fast_accel)をそのまま使う
+  // 走行パラメータのセット(設計メモ §12)。最短・最速のキーは探索のキーに_fast・_fasterを付ける。
+  // 速度と直進区間の加速度だけは別の名前(max_speed・max_speed_faster・fast_accel・fast_accel_faster)
   {"search_speed", PARAM_SHORT, &g_run.run_set[RUN_SET_SEARCH].speed, SEARCH_SPEED_INIT,
    SPEED_RANGE},
   {"search_accel", PARAM_FLOAT, &g_run.run_set[RUN_SET_SEARCH].accel, SEARCH_ACCEL_INIT,
@@ -97,8 +99,7 @@ static const t_param_entry param_table[] = {
   {"fast_accel_faster", PARAM_FLOAT, &g_run.run_set[RUN_SET_FASTER].straight_accel,
    FAST_ACCEL_FASTER_INIT, ACCEL_RANGE},
   RUN_SET_SLALOM_PARAMS("_faster", RUN_SET_FASTER, _FASTER),
-  {"adjust_set", PARAM_SHORT, &g_run.adjust_set, ADJUST_SET_INIT, RUN_SET_SEARCH,
-   RUN_SET_NUM - 1},
+  {"adjust_set", PARAM_SHORT, &g_run.adjust_set, ADJUST_SET_INIT, RUN_SET_SEARCH, RUN_SET_NUM - 1},
   {"uturn_back_len", PARAM_SHORT, &g_run.uturn_back_len, UTURN_BACK_LEN_INIT, 1, SECTION},
   {"wall_return_len", PARAM_SHORT, &g_run.wall_return_len, WALL_RETURN_LEN_INIT, 1, SECTION},
   {"uturn_speed", PARAM_SHORT, &g_run.uturn_speed, UTURN_SPEED_INIT, SPEED_RANGE},
@@ -158,8 +159,8 @@ static int paramIndex(const String & key)
 static void paramFallbackRunSet(void)
 {
   static const char * const base[] = {
-    "search_accel",      "slalom_speed",   "slalom_inner_ratio", "slalom_outer_gain",
-    "slalom_ramp_len",   "slalom_tread_w", "slalom_entry_extra", "slalom_exit_extra",
+    "search_accel",    "slalom_speed",   "slalom_inner_ratio", "slalom_outer_gain",
+    "slalom_ramp_len", "slalom_tread_w", "slalom_entry_extra", "slalom_exit_extra",
   };
   auto copyIfMissing = [](const String & key, const String & from) {
     const int dst = paramIndex(key), src = paramIndex(from);
@@ -314,7 +315,8 @@ static void paramSerialExec(String line)
     buzzerDisable();
     return;
   }
-  Serial.println("commands: list [group] | list_r | list_a | map | path <mode> | set <key> <value>");
+  Serial.println(
+    "commands: list [group] | list_r | list_a | map | path <mode> | set <key> <value>");
 }
 
 // USBシリアルからのパラメータ設定コマンドを受け付ける(ブロックしない)

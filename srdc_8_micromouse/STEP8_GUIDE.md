@@ -286,7 +286,7 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 | `/parameters.txt` | パラメータ（「キー 値」の行）。Web・USB シリアルで変えた値はここに保存される |
 
 - パラメータは `param_table` にまとめてあります。読み込み時の扱いや、速度・加速度の妥当性チェックは [設計メモ §12](DESIGN_NOTES.md) を参照してください
-- parameter.h の迷路の大きさとゴールの初期値は、競技の規定（16×16 区画、中央の 4 区画）にしてあります。練習用の迷路に合わせるときは、parameter.h と同じフォルダに `parameter_local.h` を置き、`MAZESIZE_X_INIT`・`MAZESIZE_Y_INIT`・`GOAL_X_INIT`・`GOAL_Y_INIT`・`GOAL_X2_INIT`・`GOAL_Y2_INIT` を `#define` します。Web を使うときの `USE_WEB`（§10）も、このファイルで `1` にします。このファイルは `.gitignore` で git の管理から外してあり、main にも作業ブランチにも入りません
+- parameter.h の迷路の大きさとゴールの初期値は、競技の規定（16×16 区画、中央の 4 区画）にしてあります。練習用の迷路に合わせるときは、parameter.h と同じフォルダに `parameter_local.h` を置き、`MAZESIZE_X_INIT`・`MAZESIZE_Y_INIT`・`GOAL_X_INIT`・`GOAL_Y_INIT`・`GOAL_X2_INIT`・`GOAL_Y2_INIT` を `#define` します。Web を使うときの `USE_WEB`（§10）もこのファイルで `1` にします。このファイルは `.gitignore` で git の管理から外してあり、main にも作業ブランチにも入りません
 - 保存した値は電源を切っても残り、書き込み直しても消えません。**理由がわからない不調が出たら、まず「決定」を押しながら起動して初期値に戻す**と切り分けが早くなります
 - Flash へ書き込む間は、制御・センサ・パルス生成の割り込みを止めます。書き込むのはモータを止めているときだけです
 
@@ -304,7 +304,7 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 
 ### 走行パラメータのセット
 
-速度・加速度・スラロームの値は、探索・最短・最速の 3 つのセットに分けて持ちます（[設計メモ §12](DESIGN_NOTES.md)）。モード 1〜3 と、モード 4・5 の復路は探索、モード 4・5 の往路は最短、モード 8 は最速のセットで走ります。調整モードは `adjust_set` で選んだセットで走ります。
+速度・加速度・スラロームの値は探索・最短・最速の 3 つのセットに分けて持ちます（[設計メモ §12](DESIGN_NOTES.md)）。モード 1〜3 と、モード 4・5 の復路は探索、モード 4・5 の往路は最短、モード 8 は最速のセットで走ります。調整モードは `adjust_set` で選んだセットで走ります。
 
 | 項目 | 探索 | 最短 | 最速 |
 | --- | --- | --- | --- |
@@ -315,7 +315,7 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 
 - スラロームの 7 項目は `slalom_speed`・`slalom_inner_ratio`・`slalom_outer_gain`・`slalom_ramp_len`・`slalom_tread_w`・`slalom_entry_extra`・`slalom_exit_extra` です
 - 探索の速度 `search_speed` は、最短走行の曲がり角の速度と超信地旋回の上限にも使います。`turn_accel` と U ターンの値は共通です
-- どのキーも、シリアルの `set` と Web の `Run Parameter Set`（§10）で変えられます
+- どのキーもシリアルの `set` と Web の `Run Parameter Set`（§10）で変えられます
 - セットに分ける前に保存した `/parameters.txt` を読むと、最短・最速の追加のキーには探索の値（`fast_accel_faster` は `fast_accel`）が入ります
 
 ---
@@ -332,7 +332,7 @@ Web サーバをビルドに入れるのは、`USE_WEB` が 1 のときだけで
   - `Sensor Parameter`：`Sensor ratio` と、REF・しきい値のベース値。括弧内に倍率を掛けた実際の値を表示します。`FRONT measured` 行は調整モード 10 の測定値です（表示のみ）
   - `FRONT Approach Threshold`／`FRONT Approach Threshold(Slalom)`：モード 2・3 の到達しきい値（前センサの値と比べる）
   - `SIDE Threshold(Slalom)`：モード 3 の側壁しきい値
-  - `Run Parameter Set`：走行パラメータのセット（§9）。行が項目（`Speed`・`Accel`・`Straight accel`・スラロームの 7 項目）、列が `Search`（探索）・`Fast`（最短）・`Faster`（最速）です。最後の行は、セットごとに計算した `Slalom offset`（表示のみ）です
+  - `Run Parameter Set`：走行パラメータのセット（§9）。行が項目（`Speed`・`Accel`・`Straight accel`・スラロームの 7 項目）、列が `Search`（探索）・`Fast`（最短）・`Faster`（最速）です。最後の行はセットごとに計算した `Slalom offset`（表示のみ）です
   - `Common Run Parameter`：セットに分けない値。`Turn accel`・`Adjust set`（調整モードで使うセット）と、U ターンの `Uturn back len`・`Wall return len`・`Uturn speed`
   - `GOAL Parameter`：迷路の大きさ（`MAZE SIZE`）とゴールの対角 2 座標（`AXIS`／`AXIS2`）。迷路の大きさを変えて保存すると迷路情報を消去します
 - 迷路図（`Maze Map`）、走行モード・調整モードの一覧、各パラメータの効果の目安も表示します
@@ -400,18 +400,19 @@ Web ページの最下部にも同じ内容を表示しています。
 | `TIRE_DIAMETER_INIT` | 51.66 | タイヤ径 [mm] |
 | `TREAD_WIDTH_INIT` | 100 | トレッド幅 [mm] |
 | `PULSE_PER_REV` | 400 | モータ 1 回転あたりのパルス数 |
-| `REF_SEN_R_INIT`／`REF_SEN_L_INIT` | 308／384 | 横センサの目標値 |
-| `TH_SEN_R_INIT`／`TH_SEN_L_INIT` | 101／130 | 横センサの壁ありなしのしきい値 |
+| `REF_SEN_R_INIT`／`REF_SEN_L_INIT` | 523／430 | 横センサの目標値 |
+| `TH_SEN_R_INIT`／`TH_SEN_L_INIT` | 204／268 | 横センサの壁ありなしのしきい値 |
 | `TH_SEN_F_INIT` | 164 | 前センサの壁ありなしのしきい値 |
 | `SEN_F_WALL_INIT`／`SEN_F_NOWALL_INIT` | 301／27 | 調整モード 10 の測定値（記録用） |
 | `TH_SEN_F_APPROACH_INIT` | 285 | モード 2 の到達しきい値（前センサの値） |
-| `TH_SEN_F_APPROACH_SLALOM_INIT` | 285 | モード 3 の到達しきい値（前センサの値） |
+| `TH_SEN_F_APPROACH_SLALOM_INIT` | 300 | モード 3 の到達しきい値（前センサの値） |
 | （`th_sen_r/l_slalom` の初期値） | `TH_SEN_R/L_INIT` と同じ | モード 3 の側壁しきい値 |
 | `SEN_RATIO_INIT` | 100 | センサのベース値に掛ける倍率 [%] |
-| `MAZESIZE_X/Y_INIT` | 4／8 | 迷路の大きさ [区画] |
-| `GOAL_X/Y_INIT`／`GOAL_X2/Y2_INIT` | 0, 7／0, 7 | ゴール区画（対角 2 座標） |
+| `MAZESIZE_X/Y_INIT` | 16／16 | 迷路の大きさ [区画]。`parameter_local.h` で変えられる（§9） |
+| `GOAL_X/Y_INIT`／`GOAL_X2/Y2_INIT` | 7, 7／8, 8 | ゴール区画（対角 2 座標）。`parameter_local.h` で変えられる（§9） |
+| `USE_WEB` | 0 | 1 なら Web サーバ（§10）をビルドに入れる。`parameter_local.h` で変えられる |
 | `CON_WALL_KP_INIT` | 0.5 | 壁の PD 制御の比例ゲイン |
-| `CON_WALL_KD_INIT` | 1.0 | 壁の PD 制御の微分ゲイン（0 なら P 制御と同じ） |
+| `CON_WALL_KD_INIT` | 0.0 | 壁の PD 制御の微分ゲイン（0 なら P 制御と同じ） |
 | `SEARCH_ACCEL_INIT` | 1.0 | 探索のセットの半区画の加減速度 [m/s²] |
 | `TURN_ACCEL_INIT` | 1.0 | `rotate()` の加速度 [m/s²] |
 | `FAST_ACCEL_INIT` | 2.5 | 最短のセットの直進区間の加速度 [m/s²] |
