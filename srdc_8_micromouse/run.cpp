@@ -28,6 +28,23 @@ RUN::RUN()
   accel = 0.0;
   turn_f = 0.0;
   turn_enable = false;
+  abort_armed = false;
+  aborted = false;
+  abort_count = 0;
+}
+
+void RUN::abortArm(void)
+{
+  abort_armed = false;
+  aborted = false;
+  abort_count = 0;
+  abort_armed = true;
+}
+
+void RUN::abortClear(void)
+{
+  abort_armed = false;
+  aborted = false;
 }
 
 void RUN::runSetSelect(t_run_set_id id, bool print)
@@ -57,6 +74,15 @@ void controlInterrupt(void) { g_run.interrupt(); }
 
 void RUN::interrupt(void)
 {
+  // スイッチによる強制終了(設計メモ §8)。ABORT_HOLD_MS続けて押されていたらパルスを止める。
+  // 走行関数の待ちループはabortedを見て抜ける
+  if (abort_armed && !aborted) {
+    abort_count = switchPressed() ? abort_count + 1 : 0;
+    if (abort_count >= ABORT_HOLD_MS) {
+      aborted = true;
+      stepperStop();
+    }
+  }
 
   // 割り込み周期ごとに速度を更新し、上下限で制限
 
@@ -128,6 +154,8 @@ void RUN::interrupt(void)
   // 補正後の速度が最低速度を下回らないようにする
   if (speed_target_r < MIN_SPEED) speed_target_r = MIN_SPEED;
   if (speed_target_l < MIN_SPEED) speed_target_l = MIN_SPEED;
+
+  logSample(speed, speed_target_l, speed_target_r, con_wall.enable, turn_enable);  // 走行ログ(設計メモ §16)
 }
 
 void RUN::dirSet(t_CW_CCW dir_left, t_CW_CCW dir_right)
@@ -139,7 +167,12 @@ void RUN::dirSet(t_CW_CCW dir_left, t_CW_CCW dir_right)
 void RUN::counterClear(void) { stepperCounterClear(); }
 
 // 左右の速度[mm/s]をパルス周波数に変換して出力する
-void RUN::speedSet(double l_speed, double r_speed) { stepperHzSet(l_speed / pulse, r_speed / pulse); }
+// 強制終了の後は、パルスを出し直さない(設計メモ §8)
+void RUN::speedSet(double l_speed, double r_speed)
+{
+  if (aborted) return;
+  stepperHzSet(l_speed / pulse, r_speed / pulse);
+}
 
 // 速度をl_speedに固定し、パルスカウンタを0にして等速で走り続ける
 void RUN::stay(float l_speed)
@@ -170,6 +203,7 @@ void RUN::stepGetLR(void) { stepperCounterGet(&step_l, &step_r); }
 void RUN::stop(void)
 {
   stepperStop();
+  if (aborted) return;  // 強制終了の後は、残りの走行関数をすぐ終える
   delay(STOP_WAIT_MS);
 }
 
@@ -204,6 +238,7 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if (
       // 残り距離で減速開始位置を判定
       (int)(len - step_lr_len) <
@@ -217,6 +252,7 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if (step_lr > obj_step) {
       break;
     }
@@ -250,6 +286,7 @@ void RUN::accelerate(int len, int finish_speed)
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if (step_lr > obj_step) {
       break;
     }
@@ -277,6 +314,7 @@ void RUN::oneStep(int len, int init_speed)
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if (step_lr > obj_step) {
       break;
     }
@@ -304,6 +342,7 @@ void RUN::decelerate(int len, float init_speed)
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if (
       // 停止に必要な距離へ入ったら減速を開始
       (int)(len - step_lr_len) <
@@ -317,6 +356,7 @@ void RUN::decelerate(int len, float init_speed)
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if (step_lr > obj_step) {
       break;
     }
@@ -366,6 +406,7 @@ void RUN::rotate(t_local_direction dir, int times)
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if ((millis() - start_ms) > TURN_TIMEOUT_MS) {
       timed_out = true;
       break;
@@ -384,6 +425,7 @@ void RUN::rotate(t_local_direction dir, int times)
     while (1) {
       stepGet();
       speedSet(speed_target_l, speed_target_r);
+      if (aborted) break;
       if ((millis() - start_ms) > TURN_TIMEOUT_MS) {
         timed_out = true;
         break;
@@ -491,6 +533,7 @@ void RUN::slalom(t_local_direction dir, float angle)
     // s_totalを過ぎても角度が足りなければF_MINで回り続ける
     turn_f = slalomProfile(s_out, s_total, slalom_ramp_len);
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if ((millis() - start_ms) > TURN_TIMEOUT_MS) {
       timed_out = true;
       break;
@@ -599,6 +642,7 @@ void RUN::moveFixed(t_CW_CCW dir, int len, int spd)
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if (step_lr > obj_step) {
       break;
     }

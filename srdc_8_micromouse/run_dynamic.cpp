@@ -41,6 +41,7 @@ bool RUN::oneStepDynamic(int max_len, int init_speed, int th, bool debug_log, in
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (this->aborted) break;  // スイッチによる強制終了(ローカル変数のabortedとは別)
 
     const int f = g_sensor.sen_f.value;
     if (debug_log && ((millis() - last_log_ms) >= 20)) {

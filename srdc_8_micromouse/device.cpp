@@ -183,6 +183,13 @@ void stepperCounterGet(int * l, int * r)
   portEXIT_CRITICAL(&g_timer_mux);
 }
 
+// 制御割り込みの中(logSample())から呼ぶので、排他はしない
+bool stepperMoving(int * sign_l, int * sign_r)
+{
+  *sign_l = g_step_sign_l;
+  *sign_r = g_step_sign_r;
+  return g_motor_move;
+}
 
 // GPIO、タイマー、シリアル通信を初期化
 void deviceInit(void)

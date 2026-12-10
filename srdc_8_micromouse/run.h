@@ -88,8 +88,13 @@ public:
   // slalomCell()の旋回後の直進(HALF_SECTION − slalom_offset)に足す距離[mm]。出口が手前に偏るとき正にする(設計メモ §3)
   short slalom_exit_extra;
   float pulse;
+  // スイッチによる強制終了(設計メモ §8)。abortArm()の後、制御割り込みがスイッチを見て、押されたら
+  // パルスを止めてabortedをtrueにする。以後の走行関数は動かずにすぐ戻る。abortClear()で元に戻す
+  volatile bool aborted;
 
   RUN();
+  void abortArm(void);
+  void abortClear(void);
   void interrupt(void);
   void counterClear(void);
   // accは加減速の加速度[m/s^2]。0ならsearch_accel
@@ -139,6 +144,8 @@ private:
   volatile double turn_f;  // 旋回の強さ(0〜1)。interrupt()が外輪・内輪の速度に反映する
   volatile bool turn_enable;  // trueの間、interrupt()がturn_fで左右速度に差をつける
   int turn_sign;              // +1:左旋回方向、-1:右旋回方向
+  volatile bool abort_armed;  // trueの間、interrupt()がスイッチを見る
+  int abort_count;            // スイッチが続けて押されている時間[ms]
   void dirSet(t_CW_CCW dir_left, t_CW_CCW dir_right);
   void speedSet(double l_speed, double r_speed);
   void stepGet(void);

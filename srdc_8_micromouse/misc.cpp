@@ -16,6 +16,10 @@
 
 MISC g_misc;
 
+// 到達不能でスイッチを押して抜けたか、走行中にスイッチで強制終了したらtrue。modeExec()は往路・復路の
+// 各呼び出しの後でこれを見て、残りの処理をせずに終える(設計メモ §8)
+static bool modeStopped(void) { return g_map.unreachable || g_run.aborted; }
+
 // ボタン入力値を増加させ、上限を越えたら先頭へ戻す
 short MISC::buttonInc(short data, short limit, short limit_data)
 {
@@ -81,6 +85,7 @@ void MISC::modeListPrint(void)
     "6: erase map",
     "7: adjust menu",
     "8: fast run slalom (faster, one way)",
+    "9: log output (serial)",
   };
   for (const char * n : names) Serial.println(n);
 }
@@ -97,6 +102,11 @@ void MISC::modeExec(int mode)
   g_run.runSetSelect(RUN_SET_SEARCH);
   motorEnable();
   delay(500);
+  // 走るモードだけ走行ログを記録する。調整メニューの中は、ADJUST::menu()が調整モードごとに記録する(設計メモ §16)
+  if ((mode != MODE_ERASE_MAP) && (mode != MODE_ADJUST) && (mode != MODE_LOG)) logStart(mode);
+  // モード2〜5・8は、走行中にスイッチを押すとその場で止めて終える。モード1は区画境界でスイッチを見て
+  // 止まり、迷路情報を保存するので対象にしない(設計メモ §8)
+  if (((mode >= 2) && (mode <= 5)) || (mode == 8)) g_run.abortArm();
 
   switch (mode) {
     case 1:  //迷路情報を取得する左手法
@@ -107,14 +117,14 @@ void MISC::modeExec(int mode)
     case 2:  //足立法(前壁で区画境界を判定)
       g_map.positionInit();
       g_search.adachiDynamic(g_map.goal_mx, g_map.goal_my, g_map.goal_mx2, g_map.goal_my2);	// ゴールへ向かう
-      if (g_map.unreachable) break;  // 到達不能になりスイッチで脱出したら中断(設計メモ §8)
+      if (modeStopped()) break;  // 到達不能でスイッチを押して抜けたか、強制終了したら中断(設計メモ §8)
       g_map.goalArriveSet();  // 復路でゴール区画の歩数をそろえる(設計メモ §9)
       g_run.rotate(right, 2);
       g_map.nextDir(right);
       g_map.nextDir(right);
       g_misc.goalAppeal();
       g_search.adachiDynamic(0, 0, 0, 0);	// スタートに戻る
-      if (g_map.unreachable) break;
+      if (modeStopped()) break;
       g_run.rotate(right, 2);
       g_map.nextDir(right);
       g_map.nextDir(right);
@@ -123,14 +133,14 @@ void MISC::modeExec(int mode)
     case 3:  //足立法(前壁で区画境界を判定、スラローム版)
       g_map.positionInit();
       g_search.adachiSlalomDynamic(g_map.goal_mx, g_map.goal_my, g_map.goal_mx2, g_map.goal_my2);	// ゴールへ向かう
-      if (g_map.unreachable) break;  // 到達不能になりスイッチで脱出したら中断(設計メモ §8)
+      if (modeStopped()) break;  // 到達不能でスイッチを押して抜けたか、強制終了したら中断(設計メモ §8)
       g_map.goalArriveSet();  // 復路でゴール区画の歩数をそろえる(設計メモ §9)
       g_run.rotate(right, 2);
       g_map.nextDir(right);
       g_map.nextDir(right);
       g_misc.goalAppeal();
       g_search.adachiSlalomDynamic(0, 0, 0, 0);	// スタートに戻る
-      if (g_map.unreachable) break;
+      if (modeStopped()) break;
       g_run.rotate(right, 2);
       g_map.nextDir(right);
       g_map.nextDir(right);
@@ -140,7 +150,7 @@ void MISC::modeExec(int mode)
       mapCopy();
       g_map.positionInit();
       g_fast.run(g_map.goal_mx, g_map.goal_my, g_map.goal_mx2, g_map.goal_my2);
-      if (g_map.unreachable) break;  // 到達不能になりスイッチで脱出したら中断(設計メモ §8)
+      if (modeStopped()) break;  // 到達不能でスイッチを押して抜けたか、強制終了したら中断(設計メモ §8)
       g_map.goalArriveSet();  // 復路でゴール区画の歩数をそろえる(設計メモ §9)
       g_run.rotate(right, 2);
       g_map.nextDir(right);
@@ -148,7 +158,7 @@ void MISC::modeExec(int mode)
       g_misc.goalAppeal();
       g_run.runSetSelect(RUN_SET_SEARCH);  // 復路は探索のセット(設計メモ §12)
       g_search.adachiDynamic(0, 0, 0, 0);  // 復路はモード2の探索で戻る(設計メモ §11)
-      if (g_map.unreachable) break;
+      if (modeStopped()) break;
       g_run.rotate(right, 2);
       g_map.nextDir(right);
       g_map.nextDir(right);
@@ -158,7 +168,7 @@ void MISC::modeExec(int mode)
       mapCopy();
       g_map.positionInit();
       g_fast.runSlalom(g_map.goal_mx, g_map.goal_my, g_map.goal_mx2, g_map.goal_my2);
-      if (g_map.unreachable) break;  // 到達不能になりスイッチで脱出したら中断(設計メモ §8)
+      if (modeStopped()) break;  // 到達不能でスイッチを押して抜けたか、強制終了したら中断(設計メモ §8)
       g_map.goalArriveSet();  // 復路でゴール区画の歩数をそろえる(設計メモ §9)
       g_run.rotate(right, 2);
       g_map.nextDir(right);
@@ -166,7 +176,7 @@ void MISC::modeExec(int mode)
       g_misc.goalAppeal();
       g_run.runSetSelect(RUN_SET_SEARCH);  // 復路は探索のセット(設計メモ §12)
       g_search.adachiSlalomDynamic(0, 0, 0, 0);  // 復路はモード3の探索で戻る(設計メモ §11)
-      if (g_map.unreachable) break;
+      if (modeStopped()) break;
       g_run.rotate(right, 2);
       g_map.nextDir(right);
       g_map.nextDir(right);
@@ -184,11 +194,16 @@ void MISC::modeExec(int mode)
       mapCopy();
       g_map.positionInit();
       g_fast.runSlalomFaster(g_map.goal_mx, g_map.goal_my, g_map.goal_mx2, g_map.goal_my2);
-      if (g_map.unreachable) break;  // 到達不能になりスイッチで脱出したら中断(設計メモ §8)
+      if (modeStopped()) break;  // 到達不能でスイッチを押して抜けたか、強制終了したら中断(設計メモ §8)
       g_run.rotate(right, 2);
       g_map.nextDir(right);
       g_map.nextDir(right);
       g_misc.goalAppeal();
+      break;
+    case MODE_LOG:  //走行ログをシリアルへ出力
+      motorDisable();
+      logPrint();
+      g_misc.buttonOk();  //完了を音で通知
       break;
     default:
       break;
@@ -196,5 +211,16 @@ void MISC::modeExec(int mode)
 
   ledSet(mode);  // 走行中のLED表示を、実行したモード番号の表示へ戻す(設計メモ §13)
   motorDisable();
+  if (g_run.aborted) {
+    // スイッチで強制終了した。低い音で知らせ、スイッチが離されるのを待つ(待たないとloop()が
+    // 次の操作として読む)。途中まで書いた壁情報は使わず、Flashに保存してある迷路へ戻す(設計メモ §8)
+    buzzerEnable(DEC_FREQ);
+    delay(300);
+    buzzerDisable();
+    switchGet();
+    mapCopy();
+  }
+  g_run.abortClear();
+  logStop();  // 走行ログをFlashへ保存する(設計メモ §16)
   g_mode_running = false;
 }

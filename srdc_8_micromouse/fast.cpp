@@ -188,6 +188,7 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
 
   // 曲がり角までの区間をまとめて走行する
   while (!g_map.posIn(gx, gy, gx2, gy2)) {
+    if (g_run.aborted) return;  // スイッチで強制終了した(設計メモ §8)
     switch (g_map.fastPathNext(&glob_nextdir)) {
       case front:
         straight_count++;
@@ -281,6 +282,7 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
 
   // 曲がり角までの区間をまとめて走行する
   while (!g_map.posIn(gx, gy, gx2, gy2)) {
+    if (g_run.aborted) return;  // スイッチで強制終了した(設計メモ §8)
     const t_local_direction dir = g_map.fastPathNext(&glob_nextdir);
     switch (dir) {
       case front:

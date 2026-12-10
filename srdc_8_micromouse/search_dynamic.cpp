@@ -65,6 +65,7 @@ void SEARCH::adachiDynamic(char gx, char gy, char gx2, char gy2)
 
   // センサで壁情報を更新し、次の方向へ進む
   while (!g_map.posIn(gx, gy, gx2, gy2)) {
+    if (g_run.aborted) return;  // スイッチで強制終了した(設計メモ §8)
     g_map.wallSet(g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
     ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
 
@@ -137,6 +138,7 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
 
   // センサで壁情報を更新し、次の方向へ進む
   while (!g_map.posIn(gx, gy, gx2, gy2)) {
+    if (g_run.aborted) return;  // スイッチで強制終了した(設計メモ §8)
     // 側方壁はモード3専用のth_wall_slalomで判定する(設計メモ §5)
     const bool is_wall_r = g_sensor.sen_r.value > g_sensor.sen_r.th_wall_slalom;
     const bool is_wall_l = g_sensor.sen_l.value > g_sensor.sen_l.th_wall_slalom;

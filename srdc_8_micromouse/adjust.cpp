@@ -343,7 +343,10 @@ void ADJUST::menu(void)
       case SW_CM: {
         g_misc.buttonOk();
         g_mode_running = true;
+        logStart(LOG_MODE_ADJUST + l_mode);  // 走る調整モードの走行ログを残す(設計メモ §16)
         const unsigned char ret = modeExec(l_mode);
+        motorDisable();
+        logStop();
         g_mode_running = false;
         if (ret == 1) {
           return;

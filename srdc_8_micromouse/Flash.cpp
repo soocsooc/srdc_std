@@ -290,6 +290,10 @@ static void paramSerialExec(String line)
     if (!g_fast.pathShow(args.toInt())) Serial.println("usage: path <4|5|8>");
     return;
   }
+  if (cmd.equals("log")) {
+    logPrint();  // 走行モード9と同じ出力
+    return;
+  }
   if (cmd.equals("set")) {
     int sp2 = args.indexOf(' ');
     if (sp2 < 0) {
@@ -316,7 +320,7 @@ static void paramSerialExec(String line)
     return;
   }
   Serial.println(
-    "commands: list [group] | list_r | list_a | map | path <mode> | set <key> <value>");
+    "commands: list [group] | list_r | list_a | map | path <mode> | log | set <key> <value>");
 }
 
 // USBシリアルからのパラメータ設定コマンドを受け付ける(ブロックしない)
