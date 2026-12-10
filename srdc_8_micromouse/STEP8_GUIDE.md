@@ -261,7 +261,7 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 
 壁情報、歩数マップ、最短走行の経路は `map_manager.cpp` で扱います。
 
-- 迷路の大きさは `maze_x`／`maze_y`（2〜16、初期値は 4×8）です。Web UI の `MAZE SIZE` で変えられます（[設計メモ §9](DESIGN_NOTES.md)）
+- 迷路の大きさは `maze_x`／`maze_y`（2〜16、初期値は 16×16。§9 の `parameter_local.h` で変えられる）です。シリアルの `set` か Web UI の `MAZE SIZE` で変えられます（[設計メモ §9](DESIGN_NOTES.md)）
 - 壁は 1 区画を 1 バイト（北・東・南・西 各 2 ビット）で持ちます。値は `NOWALL`（0）／`WALL`（1）／`_UNKNOWN`（2）です
 - 初期状態は、全区画が未知、外周が壁、スタート区画の東が壁で北が壁なしです
 - `wallSet()`：自己位置の向きに応じて、今いる区画と隣の区画の壁を同時に書き込みます
@@ -315,7 +315,7 @@ Wi-Fi の送信で電源が一瞬下がると、ブラウンアウト（`E BOD`�
 
 - スラロームの 7 項目は `slalom_speed`・`slalom_inner_ratio`・`slalom_outer_gain`・`slalom_ramp_len`・`slalom_tread_w`・`slalom_entry_extra`・`slalom_exit_extra` です
 - 探索の速度 `search_speed` は、最短走行の曲がり角の速度と超信地旋回の上限にも使います。`turn_accel` と U ターンの値は共通です
-- Web で変えられるのは、探索のスラロームと、各セットの速度、`search_accel`（探索）、`fast_accel`（最短）だけです。ほかの `_fast`・`_faster` のキーと `adjust_set` は、シリアルの `set` で変えます
+- どのキーも、シリアルの `set` と Web の `Run Parameter Set`（§10）で変えられます
 - セットに分ける前に保存した `/parameters.txt` を読むと、最短・最速の追加のキーには探索の値（`fast_accel_faster` は `fast_accel`）が入ります
 
 ---
@@ -332,7 +332,8 @@ Web サーバをビルドに入れるのは、`USE_WEB` が 1 のときだけで
   - `Sensor Parameter`：`Sensor ratio` と、REF・しきい値のベース値。括弧内に倍率を掛けた実際の値を表示します。`FRONT measured` 行は調整モード 10 の測定値です（表示のみ）
   - `FRONT Approach Threshold`／`FRONT Approach Threshold(Slalom)`：モード 2・3 の到達しきい値（前センサの値と比べる）
   - `SIDE Threshold(Slalom)`：モード 3 の側壁しきい値
-  - `Slalom Parameter(探索)`：探索のセットの `Slalom speed`・`Slalom inner ratio`・`Slalom outer gain`・`Slalom ramp len`・`Slalom tread width`・`Slalom entry extra`・`Slalom exit extra` と、計算した `Slalom offset`
+  - `Run Parameter Set`：走行パラメータのセット（§9）。行が項目（`Speed`・`Accel`・`Straight accel`・スラロームの 7 項目）、列が `Search`（探索）・`Fast`（最短）・`Faster`（最速）です。最後の行は、セットごとに計算した `Slalom offset`（表示のみ）です
+  - `Common Run Parameter`：セットに分けない値。`Turn accel`・`Adjust set`（調整モードで使うセット）と、U ターンの `Uturn back len`・`Wall return len`・`Uturn speed`
   - `GOAL Parameter`：迷路の大きさ（`MAZE SIZE`）とゴールの対角 2 座標（`AXIS`／`AXIS2`）。迷路の大きさを変えて保存すると迷路情報を消去します
 - 迷路図（`Maze Map`）、走行モード・調整モードの一覧、各パラメータの効果の目安も表示します
 - センサ値の表示には、リクエストごとに直近 5 個のメディアンを使います。Wi-Fi の影響で残る大きめの外れ値を表示から除くためで、制御に使う値は変えていません
@@ -360,7 +361,7 @@ Web サーバをビルドに入れるのは、`USE_WEB` が 1 のときだけで
 6. トレッド幅（調整モード 2）：`新しい幅 = 目標の角度 / 実際の角度 × 今の幅` で直します
 7. スラローム（調整モード 3・9・7）：旋回が区画に収まり、つなぎで脱調しないよう、`Slalom inner ratio`・`Slalom ramp len`・`Slalom outer gain` を合わせます。`Slalom offset` が 90mm を超えないようにします。調整モードは `adjust_set` で選んだセットで走るので、最短・最速のセットを合わせるときは `set adjust_set 1`（最短）か `set adjust_set 2`（最速）にします（§9）
 8. モード 2・3 の到達しきい値（調整モード 8）：距離と前センサの値を測り、区画境界（壁の表面まで 174mm）での値を `FRONT Approach Threshold` に入れます
-9. ゴール座標：Web の `AXIS`／`AXIS2` で指定します。初期値は練習用の 4×8 で (0,7)-(0,7)、大会の 16×16 なら中央 4 区画の (7,7)-(8,8) です。新しい迷路を走る前に、モード 6 で迷路情報を消します
+9. ゴール座標：シリアルの `set goal_x` などか、Web の `AXIS`／`AXIS2` で指定します。初期値は大会の 16×16 の中央 4 区画 (7,7)-(8,8) で、練習用の迷路の値は `parameter_local.h`（§9）で変えられます。新しい迷路を走る前に、モード 6 で迷路情報を消します
 
 ### 各パラメータの効果の目安
 
