@@ -340,7 +340,8 @@ static String htmlRunSetSection(void)
   return html;
 }
 
-// セットに分けない走行パラメータ(超信地旋回・調整モードのセット・壁に当てる動作・壁切れ補正)の入力欄のHTMLを返す
+// セットに分けない走行パラメータ(超信地旋回・調整モードのセット・壁に当てる動作・壁切れ補正・走り出しの壁制御・
+// 前壁で止める距離)の入力欄のHTMLを返す
 static String htmlCommonRunParameterSection(void)
 {
   String html = R"HTML(<p><h2>Common Run Parameter</h2></p>
@@ -364,6 +365,13 @@ static String htmlCommonRunParameterSection(void)
   html += inputBox("edge_pos_r", String(g_run.edge_pos_r)) + " / " +
           inputBox("edge_pos_l", String(g_run.edge_pos_l));
   html += R"HTML(mm (0: off)</td></tr>
+<tr><th>Accel wall hold</th><td>)HTML";
+  html += inputBox("accel_wall_hold", String(g_run.accel_wall_hold));
+  html += R"HTML(mm (0: off)</td></tr>
+<tr><th>Front stop(th / remain)</th><td>)HTML";
+  html += inputBox("front_stop_th", String(g_run.front_stop_th)) + " / " +
+          inputBox("front_stop_remain", String(g_run.front_stop_remain));
+  html += R"HTML(mm (th 0: off)</td></tr>
 </table>
 <br>
 <br>
@@ -451,6 +459,8 @@ static String htmlParameterNotes(void)
 <li><b>Adjust set</b>: 調整モード(モード7のメニュー)で走るときに使うセット。0は探索、1は最短、2は最速。最短・最速の値をスラロームの確認(調整モード3・7・9)で合わせるときに切り替える。</li>
 <li><b>Uturn back len</b> / <b>Wall return len</b> / <b>Uturn speed</b>: 行き止まりUターン(90度旋回→バック→前進×2)とモード2・3のスタート位置合わせでのバック距離・前進距離と速度。バックは壁に確実に当てるため前進より長くし、壁からの位置は前進距離で決まる。</li>
 <li><b>Edge pos(R / L)</b>: 横壁が切れたと判定する位置[mm]。区画境界から測る。モード1〜3の等速の直進で、壁が切れた位置からずれを直す(壁切れ補正)。調整モード4で横壁が途中で切れるように置いて走らせ、ログの edge R/L の pos を入れる。0なら、その側では補正しない。</li>
+<li><b>Accel wall hold</b>: 旋回やUターンの後に区画中心から走り出してから、この距離[mm]の間は、片側の壁だけで制御するとき壁から離れる向きの補正だけを使う。区画中心では横センサが柱や隣の区画の壁を読み、壁のない側を壁ありと誤って、その壁へ寄せてしまうのを防ぐ。0なら制限しない。</li>
+<li><b>Front stop(th / remain)</b>: 前壁のある区画で止まるとき、減速中に前センサの値がthに届いた所を、止まる位置のremain[mm]手前とみなして止まる距離を合わせる。前センサの向きを変えると値が変わるので、走行ログで止まる位置のremain手前の値を測って入れる。thを大きくすると奥で、小さくすると手前で止まる。thが0なら合わせない。</li>
 </ul>
 </div>
 )HTML";
