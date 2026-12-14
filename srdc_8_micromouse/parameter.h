@@ -85,7 +85,7 @@
 
 // 走行中に前壁が近づいたと判断する前センサの閾値(設計メモ §4)
 // モード2用とモード3用。速度が違うため別の値にしてある
-// 実機で合わせた値。区画境界で前壁を見たときの値(SEN_F_WALL_INITの301)より少し小さい。
+// 区画境界で前壁を見たときの値(SEN_F_WALL_INITの301)より少し小さい。
 // 調整モード10で測ると、壁ありの値にFRONT_APPROACH_PCT/FRONT_APPROACH_SLALOM_PCTを掛けた値で上書きされる
 #define TH_SEN_F_APPROACH_INIT 285
 #define TH_SEN_F_APPROACH_SLALOM_INIT 300
