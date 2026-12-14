@@ -31,6 +31,7 @@ RUN::RUN()
   abort_armed = false;
   aborted = false;
   abort_count = 0;
+  wall_hold = false;
 }
 
 void RUN::abortArm(void)
@@ -107,6 +108,12 @@ void RUN::interrupt(void)
       con_wall.error = error_r - error_l;
     } else {
       con_wall.error = 2.0 * (error_r - error_l);
+      // 走り出しの直後は、片壁では壁から離れる向きの補正だけを使う。区画中心の近くでは、壁のない側も柱や
+      // 隣の区画の壁を読んで壁ありになり、その壁へ寄せてしまうため(設計メモ §18)。誤差が正なら右の壁に寄りすぎている
+      if (wall_hold) {
+        const bool right_only = g_sensor.sen_r.is_control;
+        if (right_only ? (con_wall.error < 0.0) : (con_wall.error > 0.0)) con_wall.error = 0.0;
+      }
     }
     // D項: CON_WALL_D_WINDOW_MS前の誤差との差から変化率[1/s]を求める。センサは別のタスクが更新し、
     // 1msごとの差では更新のずれで値が跳ねるため、間隔をあけて差をとる。
@@ -267,7 +274,7 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
 }
 
 // 最小速度から指定速度まで加速して直進。止まった区画中心から走り出すので、横センサが前方の柱や
-// 隣の区画の壁を読む間(ACCEL_WALL_HOLD_MM)は壁制御を止める(設計メモ §18)
+// 隣の区画の壁を読む間(accel_wall_hold[mm])は、片壁で壁から離れる向きの補正だけを使う(設計メモ §18)
 void RUN::accelerate(int len, int finish_speed)
 {
   int obj_step;
@@ -277,7 +284,8 @@ void RUN::accelerate(int len, int finish_speed)
   lower_speed_limit = (double)MIN_SPEED;
   speed = (double)MIN_SPEED;
   upper_speed_limit = (double)finish_speed;
-  con_wall.enable = false;
+  con_wall.enable = true;
+  wall_hold = (accel_wall_hold > 0);
   dirSet(MOT_FORWARD, MOT_FORWARD);
   speedSet(speed, speed);
   counterClear();
@@ -286,7 +294,7 @@ void RUN::accelerate(int len, int finish_speed)
 
   while (1) {
     stepGet();
-    if (!con_wall.enable && (step_lr_len >= ACCEL_WALL_HOLD_MM)) con_wall.enable = true;
+    if (wall_hold && (step_lr_len >= accel_wall_hold)) wall_hold = false;
     speedSet(speed_target_l, speed_target_r);
     if (aborted) break;
     if (step_lr > obj_step) {
@@ -294,6 +302,7 @@ void RUN::accelerate(int len, int finish_speed)
     }
   }
 
+  wall_hold = false;
   stay(finish_speed);
 }
 
@@ -327,26 +336,26 @@ void RUN::oneStep(int len, int init_speed, int edge_origin)
   stay(init_speed);
 }
 
-// 指定速度から減速して停止。front_stop=trueなら、前センサの値がFRONT_STOP_THに届いた所を
-// 止まる位置のFRONT_STOP_REMAIN[mm]手前とみなして、止まる距離を合わせる(設計メモ §19)
+// 指定速度から減速して停止。front_stop=trueなら、前センサの値がfront_stop_thに届いた所を
+// 止まる位置のfront_stop_remain[mm]手前とみなして、止まる距離を合わせる(設計メモ §19)
 void RUN::decelerate(int len, float init_speed, bool front_stop)
 {
   int obj_step;
   float len_eff = (float)len;  // 前壁で合わせた後の目標距離[mm]
-  bool front_done = !front_stop;
-  const int th_stop = (int)(((long)FRONT_STOP_TH * g_sensor.ratio_pct + 50) / 100);
-  // 前センサの値がth_stopに届いたら、目標距離を今の距離+FRONT_STOP_REMAINにする。ずれが
+  bool front_done = !front_stop || (front_stop_th <= 0);
+  const int th_stop = (int)(((long)front_stop_th * g_sensor.ratio_pct + 50) / 100);
+  // 前センサの値がth_stopに届いたら、目標距離を今の距離+front_stop_remainにする。ずれが
   // FRONT_STOP_CORR_MAXを超えるときは読み違いとみなして使わない。減速中なら、新しい残りの距離で
   // 止まり切れる減速度にし直す
   auto frontStopCheck = [&](bool braking) {
     if (front_done || (g_sensor.sen_f.value < th_stop)) return;
     front_done = true;
-    const float target = (float)step_lr_len + FRONT_STOP_REMAIN;
+    const float target = (float)step_lr_len + front_stop_remain;
     if (fabsf(target - (float)len) > FRONT_STOP_CORR_MAX) return;
     len_eff = target;
     obj_step = (int)(len_eff * 2.0f / pulse);
     if (braking) {
-      const double rem = (double)FRONT_STOP_REMAIN;
+      const double rem = (double)front_stop_remain;
       double a = (speed * speed - (double)MIN_SPEED * MIN_SPEED) / (2.0 * 1000.0 * rem);
       a = constrain(a, FRONT_STOP_ACCEL_MIN * search_accel, FRONT_STOP_ACCEL_MAX * search_accel);
       accel = -a;
