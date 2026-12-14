@@ -109,7 +109,7 @@ void RUN::interrupt(void)
     } else {
       con_wall.error = 2.0 * (error_r - error_l);
       // 走り出しの直後は、片壁では壁から離れる向きの補正だけを使う。区画中心の近くでは、壁のない側も柱や
-      // 隣の区画の壁を読んで壁ありになり、その壁へ寄せてしまうため(設計メモ §18)。正の誤差は右へ寄りすぎ
+      // 隣の区画の壁を読んで壁ありになり、その壁へ寄せてしまうため(設計メモ §18)。誤差が正なら右の壁に寄りすぎている
       if (wall_hold) {
         const bool right_only = g_sensor.sen_r.is_control;
         if (right_only ? (con_wall.error < 0.0) : (con_wall.error > 0.0)) con_wall.error = 0.0;
