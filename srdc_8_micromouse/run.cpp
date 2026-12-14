@@ -28,6 +28,23 @@ RUN::RUN()
   accel = 0.0;
   turn_f = 0.0;
   turn_enable = false;
+  abort_armed = false;
+  aborted = false;
+  abort_count = 0;
+}
+
+void RUN::abortArm(void)
+{
+  abort_armed = false;
+  aborted = false;
+  abort_count = 0;
+  abort_armed = true;
+}
+
+void RUN::abortClear(void)
+{
+  abort_armed = false;
+  aborted = false;
 }
 
 void RUN::runSetSelect(t_run_set_id id, bool print)
@@ -57,6 +74,15 @@ void controlInterrupt(void) { g_run.interrupt(); }
 
 void RUN::interrupt(void)
 {
+  // スイッチによる強制終了(設計メモ §8)。ABORT_HOLD_MS続けて押されていたらパルスを止める。
+  // 走行関数の待ちループはabortedを見て抜ける
+  if (abort_armed && !aborted) {
+    abort_count = switchPressed() ? abort_count + 1 : 0;
+    if (abort_count >= ABORT_HOLD_MS) {
+      aborted = true;
+      stepperStop();
+    }
+  }
 
   // 割り込み周期ごとに速度を更新し、上下限で制限
 
@@ -128,6 +154,8 @@ void RUN::interrupt(void)
   // 補正後の速度が最低速度を下回らないようにする
   if (speed_target_r < MIN_SPEED) speed_target_r = MIN_SPEED;
   if (speed_target_l < MIN_SPEED) speed_target_l = MIN_SPEED;
+
+  logSample(speed, speed_target_l, speed_target_r, con_wall.enable, turn_enable);  // 走行ログ(設計メモ §16)
 }
 
 void RUN::dirSet(t_CW_CCW dir_left, t_CW_CCW dir_right)
@@ -139,7 +167,12 @@ void RUN::dirSet(t_CW_CCW dir_left, t_CW_CCW dir_right)
 void RUN::counterClear(void) { stepperCounterClear(); }
 
 // 左右の速度[mm/s]をパルス周波数に変換して出力する
-void RUN::speedSet(double l_speed, double r_speed) { stepperHzSet(l_speed / pulse, r_speed / pulse); }
+// 強制終了の後は、パルスを出し直さない(設計メモ §8)
+void RUN::speedSet(double l_speed, double r_speed)
+{
+  if (aborted) return;
+  stepperHzSet(l_speed / pulse, r_speed / pulse);
+}
 
 // 速度をl_speedに固定し、パルスカウンタを0にして等速で走り続ける
 void RUN::stay(float l_speed)
@@ -170,6 +203,7 @@ void RUN::stepGetLR(void) { stepperCounterGet(&step_l, &step_r); }
 void RUN::stop(void)
 {
   stepperStop();
+  if (aborted) return;  // 強制終了の後は、残りの走行関数をすぐ終える
   delay(STOP_WAIT_MS);
 }
 
@@ -204,6 +238,7 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if (
       // 残り距離で減速開始位置を判定
       (int)(len - step_lr_len) <
@@ -217,6 +252,7 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if (step_lr > obj_step) {
       break;
     }
@@ -230,7 +266,8 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
   }
 }
 
-// 最小速度から指定速度まで加速して直進
+// 最小速度から指定速度まで加速して直進。止まった区画中心から走り出すので、横センサが前方の柱や
+// 隣の区画の壁を読む間(ACCEL_WALL_HOLD_MM)は壁制御を止める(設計メモ §18)
 void RUN::accelerate(int len, int finish_speed)
 {
   int obj_step;
@@ -240,7 +277,7 @@ void RUN::accelerate(int len, int finish_speed)
   lower_speed_limit = (double)MIN_SPEED;
   speed = (double)MIN_SPEED;
   upper_speed_limit = (double)finish_speed;
-  con_wall.enable = true;
+  con_wall.enable = false;
   dirSet(MOT_FORWARD, MOT_FORWARD);
   speedSet(speed, speed);
   counterClear();
@@ -249,7 +286,9 @@ void RUN::accelerate(int len, int finish_speed)
 
   while (1) {
     stepGet();
+    if (!con_wall.enable && (step_lr_len >= ACCEL_WALL_HOLD_MM)) con_wall.enable = true;
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if (step_lr > obj_step) {
       break;
     }
@@ -258,8 +297,8 @@ void RUN::accelerate(int len, int finish_speed)
   stay(finish_speed);
 }
 
-// 指定速度で一定距離を直進
-void RUN::oneStep(int len, int init_speed)
+// 指定速度で一定距離を直進。edge_originを渡すと壁切れ補正をする(設計メモ §17)
+void RUN::oneStep(int len, int init_speed, int edge_origin)
 {
   int obj_step;
 
@@ -272,11 +311,14 @@ void RUN::oneStep(int len, int init_speed)
   dirSet(MOT_FORWARD, MOT_FORWARD);
   speedSet(speed, speed);
   obj_step = (int)((float)len * 2.0 / pulse);
+  edgeBegin(edge_origin, false);
   controlInterruptStart();
 
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
+    if (edgeCheck()) obj_step = (int)(((float)len - edge_shift) * 2.0 / pulse);
     if (step_lr > obj_step) {
       break;
     }
@@ -285,10 +327,31 @@ void RUN::oneStep(int len, int init_speed)
   stay(init_speed);
 }
 
-// 指定速度から減速して停止
-void RUN::decelerate(int len, float init_speed)
+// 指定速度から減速して停止。front_stop=trueなら、前センサの値がFRONT_STOP_THに届いた所を
+// 止まる位置のFRONT_STOP_REMAIN[mm]手前とみなして、止まる距離を合わせる(設計メモ §19)
+void RUN::decelerate(int len, float init_speed, bool front_stop)
 {
   int obj_step;
+  float len_eff = (float)len;  // 前壁で合わせた後の目標距離[mm]
+  bool front_done = !front_stop;
+  const int th_stop = (int)(((long)FRONT_STOP_TH * g_sensor.ratio_pct + 50) / 100);
+  // 前センサの値がth_stopに届いたら、目標距離を今の距離+FRONT_STOP_REMAINにする。ずれが
+  // FRONT_STOP_CORR_MAXを超えるときは読み違いとみなして使わない。減速中なら、新しい残りの距離で
+  // 止まり切れる減速度にし直す
+  auto frontStopCheck = [&](bool braking) {
+    if (front_done || (g_sensor.sen_f.value < th_stop)) return;
+    front_done = true;
+    const float target = (float)step_lr_len + FRONT_STOP_REMAIN;
+    if (fabsf(target - (float)len) > FRONT_STOP_CORR_MAX) return;
+    len_eff = target;
+    obj_step = (int)(len_eff * 2.0f / pulse);
+    if (braking) {
+      const double rem = (double)FRONT_STOP_REMAIN;
+      double a = (speed * speed - (double)MIN_SPEED * MIN_SPEED) / (2.0 * 1000.0 * rem);
+      a = constrain(a, FRONT_STOP_ACCEL_MIN * search_accel, FRONT_STOP_ACCEL_MAX * search_accel);
+      accel = -a;
+    }
+  };
 
   controlInterruptStop();
   accel = search_accel;
@@ -304,9 +367,11 @@ void RUN::decelerate(int len, float init_speed)
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
+    frontStopCheck(false);
     if (
       // 停止に必要な距離へ入ったら減速を開始
-      (int)(len - step_lr_len) <
+      (int)(len_eff - step_lr_len) <
       (int)(((speed * speed) - (MIN_SPEED * MIN_SPEED)) / (2.0 * 1000.0 * accel))) {
       break;
     }
@@ -317,12 +382,70 @@ void RUN::decelerate(int len, float init_speed)
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
+    frontStopCheck(true);
     if (step_lr > obj_step) {
       break;
     }
   }
 
   stop();
+}
+
+// --- 壁切れ補正(設計メモ §17) ---------------------------------------------
+// 横壁が切れた瞬間の位置は、区画境界からedge_pos_r/l[mm]と決まっている。等速で走る間に見つけたら、
+// 一番近い区画の壁切れ位置とのずれのEDGE_GAIN倍だけ位置を直し、走行関数の目標距離を縮める(延ばす)
+
+// 走行関数の開始時に呼ぶ。originはカウンタが0の位置の区画境界からの距離[mm]
+void RUN::edgeBegin(int origin, bool log)
+{
+  edge_origin = origin;
+  edge_log = log;
+  edge_shift = 0.0f;
+  edge_last_k = INT_MIN;
+  edge_prev_r = g_sensor.sen_r.is_wall;
+  edge_prev_l = g_sensor.sen_l.is_wall;
+  // 開始時に見えている壁は、前の走行関数から続いているので、十分な長さがあるとみなす
+  edge_since_r = edge_since_l = -EDGE_WALL_MIN_LEN;
+}
+
+// 走行のループでstepGet()の後に呼ぶ。位置を直したらtrue(呼び出し側は目標のパルス数を作り直す)
+bool RUN::edgeCheck(void)
+{
+  if ((edge_origin == EDGE_ORIGIN_OFF) && !edge_log) return false;
+  // 左右が同じ位置で切れたときは、先に見た方だけで直す(edgeSide()が同じ区画で2回直さない)
+  const bool r = edgeSide(g_sensor.sen_r.is_wall, edge_prev_r, edge_since_r, edge_pos_r, 'R');
+  const bool l = edgeSide(g_sensor.sen_l.is_wall, edge_prev_l, edge_since_l, edge_pos_l, 'L');
+  return r || l;
+}
+
+// 片側の横壁を調べる。壁がEDGE_WALL_MIN_LEN以上続いてから切れたら壁切れとし、ずれがEDGE_WINDOW以内なら
+// edge_shiftを直してtrueを返す。edge_logなら、補正しないときも区画境界からの位置をSerialへ出す
+bool RUN::edgeSide(bool is_wall, bool & prev, int & since, short pos, char side)
+{
+  if (is_wall && !prev) since = step_lr_len;
+  const bool fell = prev && !is_wall && ((step_lr_len - since) >= EDGE_WALL_MIN_LEN);
+  prev = is_wall;
+  if (!fell) return false;
+
+  // ログの位置は補正を含まないカウンタの値で出す(edge_pos_r/lの測定用)。補正しない走行は区画境界から始まるとみなす
+  const int origin = (edge_origin == EDGE_ORIGIN_OFF) ? 0 : edge_origin;
+  if (edge_log) {
+    Serial.printf(
+      "edge %c len=%d pos=%d\r\n", side, step_lr_len,
+      ((origin + step_lr_len) % SECTION + SECTION) % SECTION);
+  }
+  if ((edge_origin == EDGE_ORIGIN_OFF) || (pos <= 0)) return false;
+
+  const float p = (float)(origin + step_lr_len) + edge_shift;  // 補正後の区画境界からの位置
+  const int k = (int)lroundf((p - pos) / SECTION);
+  if (k == edge_last_k) return false;
+  const float delta = (float)(k * SECTION + pos) - p;
+  if (fabsf(delta) > EDGE_WINDOW) return false;
+  edge_shift += EDGE_GAIN * delta;
+  edge_last_k = k;
+  if (edge_log) Serial.printf("edge %c delta=%.1f shift=%.1f\r\n", side, delta, edge_shift);
+  return true;
 }
 
 // len[mm]の減速で止まり切れる速度(search_speed上限)。decelerate()が減速し切れず急停止するのを防ぐ
@@ -366,6 +489,7 @@ void RUN::rotate(t_local_direction dir, int times)
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if ((millis() - start_ms) > TURN_TIMEOUT_MS) {
       timed_out = true;
       break;
@@ -384,6 +508,7 @@ void RUN::rotate(t_local_direction dir, int times)
     while (1) {
       stepGet();
       speedSet(speed_target_l, speed_target_r);
+      if (aborted) break;
       if ((millis() - start_ms) > TURN_TIMEOUT_MS) {
         timed_out = true;
         break;
@@ -491,6 +616,7 @@ void RUN::slalom(t_local_direction dir, float angle)
     // s_totalを過ぎても角度が足りなければF_MINで回り続ける
     turn_f = slalomProfile(s_out, s_total, slalom_ramp_len);
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if ((millis() - start_ms) > TURN_TIMEOUT_MS) {
       timed_out = true;
       break;
@@ -599,6 +725,7 @@ void RUN::moveFixed(t_CW_CCW dir, int len, int spd)
   while (1) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
+    if (aborted) break;
     if (step_lr > obj_step) {
       break;
     }

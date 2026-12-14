@@ -340,7 +340,7 @@ static String htmlRunSetSection(void)
   return html;
 }
 
-// セットに分けない走行パラメータ(超信地旋回・調整モードのセット・壁に当てる動作)の入力欄のHTMLを返す
+// セットに分けない走行パラメータ(超信地旋回・調整モードのセット・壁に当てる動作・壁切れ補正)の入力欄のHTMLを返す
 static String htmlCommonRunParameterSection(void)
 {
   String html = R"HTML(<p><h2>Common Run Parameter</h2></p>
@@ -360,6 +360,10 @@ static String htmlCommonRunParameterSection(void)
 <tr><th>Uturn speed</th><td>)HTML";
   html += inputBox("uturn_speed", String(g_run.uturn_speed));
   html += R"HTML(mm/s</td></tr>
+<tr><th>Edge pos(R / L)</th><td>)HTML";
+  html += inputBox("edge_pos_r", String(g_run.edge_pos_r)) + " / " +
+          inputBox("edge_pos_l", String(g_run.edge_pos_l));
+  html += R"HTML(mm (0: off)</td></tr>
 </table>
 <br>
 <br>
@@ -446,6 +450,7 @@ static String htmlParameterNotes(void)
 <li><b>Turn accel</b>: <code>rotate()</code>(その場超信地旋回)の加減速の急さ。全セット共通。大きいほど短時間で回れるが、急だと機体が振られる/脱調しやすい。小さいとゆっくり確実だが旋回に時間がかかる。</li>
 <li><b>Adjust set</b>: 調整モード(モード7のメニュー)で走るときに使うセット。0は探索、1は最短、2は最速。最短・最速の値をスラロームの確認(調整モード3・7・9)で合わせるときに切り替える。</li>
 <li><b>Uturn back len</b> / <b>Wall return len</b> / <b>Uturn speed</b>: 行き止まりUターン(90度旋回→バック→前進×2)とモード2・3のスタート位置合わせでのバック距離・前進距離と速度。バックは壁に確実に当てるため前進より長くし、壁からの位置は前進距離で決まる。</li>
+<li><b>Edge pos(R / L)</b>: 横壁が切れたと判定する位置[mm]。区画境界から測る。モード1〜3の等速の直進で、壁が切れた位置からずれを直す(壁切れ補正)。調整モード4で横壁が途中で切れるように置いて走らせ、ログの edge R/L の pos を入れる。0なら、その側では補正しない。</li>
 </ul>
 </div>
 )HTML";

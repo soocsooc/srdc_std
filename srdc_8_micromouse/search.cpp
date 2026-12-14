@@ -41,7 +41,7 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
 
     if (wall_l == false) {
       // 左が開いている → 左折して1区画進む
-      g_run.decelerate(HALF_SECTION, g_run.search_speed);
+      g_run.decelerate(HALF_SECTION, g_run.search_speed, true);
       g_run.rotate(left, 1);
       g_map.nextDir(left);
       g_run.accelerate(HALF_SECTION, g_run.search_speed);
@@ -67,14 +67,14 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
       g_map.axisUpdate();
     } else if (wall_r == false) {
       // 右が開いている → 右折して1区画進む
-      g_run.decelerate(HALF_SECTION, g_run.search_speed);
+      g_run.decelerate(HALF_SECTION, g_run.search_speed, true);
       g_run.rotate(right, 1);
       g_map.nextDir(right);
       g_run.accelerate(HALF_SECTION, g_run.search_speed);
       g_map.axisUpdate();
     } else {
       // 行き止まり → その場で180度旋回し、来た区画へ戻る
-      g_run.decelerate(HALF_SECTION, g_run.search_speed);
+      g_run.decelerate(HALF_SECTION, g_run.search_speed, true);
       g_run.rotate(right, 2);
       g_map.nextDir(right);
       g_map.nextDir(right);
@@ -84,30 +84,38 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
   }
 
   // 半区画で減速停止(迷路情報の保存は呼び出し元の modeExec で行う)
-  g_run.decelerate(HALF_SECTION, cruise_speed);
+  g_run.decelerate(HALF_SECTION, cruise_speed, true);
   switchGet();  // スイッチで終えたときは、離されるのを待つ
 }
 
 // 区画境界から1区画直進する。前半(区画中心まで)は前センサを見張り、th_f_guardを超えたら
 // 区画境界で前壁を見落としたとみなして区画中心で止まり、trueを返す。超えなければ次の区画境界まで
 // 進んでfalseを返す(設計メモ §15)
-bool SEARCH::straightGuarded(int speed)
+bool SEARCH::straightGuarded(int speed, int th_second)
 {
-  g_run.oneStepDynamic(HALF_SECTION, speed, g_sensor.th_f_guard);
+  // 前半は区画境界から、後半は区画中心から走るので、壁切れ補正にはその位置を渡す(設計メモ §17)
+  g_run.oneStepDynamic(HALF_SECTION, speed, g_sensor.th_f_guard, false, 0, 0);
   // 止まった理由で分ける。センサの値を読み直すと、しきい値を超えて止まった後に値が戻っていることがある
   if (!g_run.lastThReached()) {
-    g_run.oneStep(HALF_SECTION, speed);
+    if (th_second > 0) {
+      // モード2：後半も前センサで区画境界を判定する。前壁は区画中心から264mm以上先にある(設計メモ §18)
+      g_run.oneStepDynamic(
+        HALF_SECTION, speed, th_second, false, DYNAMIC_EXTEND_LEN, HALF_SECTION,
+        HALF_SECTION - DYNAMIC_EARLY_MAX);
+    } else {
+      g_run.oneStep(HALF_SECTION, speed, HALF_SECTION);
+    }
     return false;
   }
 
   // 区画中心までの残りで止まる。止まり切れないときは、FRONT_GUARD_OVERRUN_MAXまで中心を越えて減速する
-  const int remain = HALF_SECTION - g_run.lastLenGet();
+  const int remain = HALF_SECTION - g_run.lastLenGet() - (int)lroundf(g_run.lastEdgeShift());
   const int brake = (int)(((double)speed * speed - (double)MIN_SPEED * MIN_SPEED) /
                           (2.0 * 1000.0 * g_run.search_accel));
   int len = (brake > remain) ? brake : remain;
   if (len > remain + FRONT_GUARD_OVERRUN_MAX) len = remain + FRONT_GUARD_OVERRUN_MAX;
   if (len < 1) len = 1;
-  g_run.decelerate(len, speed);
+  g_run.decelerate(len, speed, true);
 
   // 見落としに気付いたことを音で知らせる
   buzzerEnable(DEC_FREQ);

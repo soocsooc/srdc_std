@@ -21,6 +21,7 @@ void setup()
   flashBegin();
   paramRead();
   mapCopy();  // 電源を切っても前回の地図から続けられるようにする(設計メモ §10)
+  logInit();  // 走行ログ用のメモリを確保する(設計メモ §16)
 
   // モータを無効にしてから起動音を鳴らす
   motorDisable();

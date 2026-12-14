@@ -72,22 +72,27 @@
 #define SEN_F_NOWALL_INIT 27
 
 // 機体が左右の中央にあるときの横センサ値。壁制御の目標値。区画中心では光が柱に当たるので、
-// 前後にずらして光が壁に当たる位置で測る(設計メモ §14)
+// 調整モード10は区画境界に置いて測る(設計メモ §7・§14)
 #define REF_SEN_R_INIT 523
 #define REF_SEN_L_INIT 430
 
-// 壁があると判断する閾値
+// 壁があると判断する閾値。調整モード10で測ると、遠い壁(反対側の壁に寄せたとき)と壁なしの値の平均で上書きされる
 #define TH_SEN_R_INIT 204
 #define TH_SEN_L_INIT 268
-// 前センサは区画境界で判定する。上のSEN_F_WALL/NOWALL_INIT(境界で前壁301、2区画先の壁だけなら27)の平均。
-// 調整モード10で測ると、壁あり/なしの平均で上書きされる(設計メモ §7)
-#define TH_SEN_F_INIT 164
+// 前センサは区画境界で判定する。上のSEN_F_WALL/NOWALL_INIT(境界で前壁301、2区画先の壁だけなら27)の相乗平均。
+// 調整モード10で測ると、壁あり/なしの相乗平均で上書きされる(設計メモ §7)
+#define TH_SEN_F_INIT 90
 
 // 走行中に前壁が近づいたと判断する前センサの閾値(設計メモ §4)
 // モード2用とモード3用。速度が違うため別の値にしてある
-// 実機で合わせた値。区画境界で前壁を見たときの値(SEN_F_WALL_INITの301)より少し小さい
+// 区画境界で前壁を見たときの値(SEN_F_WALL_INITの301)より少し小さい。
+// 調整モード10で測ると、壁ありの値にFRONT_APPROACH_PCT/FRONT_APPROACH_SLALOM_PCTを掛けた値で上書きされる
 #define TH_SEN_F_APPROACH_INIT 285
 #define TH_SEN_F_APPROACH_SLALOM_INIT 300
+// 調整モード10で、区画境界での壁ありの値に掛けて到達しきい値にする比率[%](設計メモ §7)。
+// 実機で曲がり角の位置を見て合わせた値。区画境界付近では値が1mmあたり約5変わる
+#define FRONT_APPROACH_PCT 70
+#define FRONT_APPROACH_SLALOM_PCT 75
 
 // モード3の横壁の閾値(th_sen_r/l_slalom)の初期値はTH_SEN_R/L_INITと同じ(設計メモ §5)
 
@@ -109,6 +114,9 @@
 #define CON_WALL_KD_INIT 0.0
 #define CON_WALL_D_WINDOW_MS 60  // D項で誤差の差をとる間隔[ms]
 #define CON_WALL_D_HOLD_MM 20  // 制御に使う壁が変わってからD項を止めておく距離[mm]
+// accelerate()で走り出してから壁制御を止めておく距離[mm](設計メモ §18)。区画中心では横センサが前方の柱を、
+// 横が開いていると隣の区画の前方の壁を読み、実機のログでは約30mmまで続いた
+#define ACCEL_WALL_HOLD_MM 40
 
 // ---- 速さと加減速 ----
 
@@ -179,6 +187,13 @@
 // バックと前進の速度[mm/s]
 #define UTURN_SPEED_INIT 100
 
+// ---- 壁切れ補正(設計メモ §17) ----
+
+// 横壁が切れたと判定する位置[mm]。区画境界から測る。0なら、その側では補正しない。
+// 調整モード4のログ(edge R/L の pos)で測って決める
+#define EDGE_POS_R_INIT 0
+#define EDGE_POS_L_INIT 0
+
 // ======== 3. 基本的に変えないもの ========
 
 // ---- ハードウェアと迷路の規定 ----
@@ -198,12 +213,45 @@
 // 旋回のタイムアウト[ms]。旋回が終わらないときに止める(設計メモ §8)
 #define TURN_TIMEOUT_MS 3000
 
+// 走行中にスイッチがこの時間[ms]続けて押されていたら、強制終了する(設計メモ §8)
+#define ABORT_HOLD_MS 30
+
+// 走行ログ(設計メモ §16)。記録の間隔[ms]と件数の上限。1件16バイトで、上限を超えたら古い方から上書きする。
+// 初期値では、動いている時間の最後の40秒分(64KB)が残る
+#define LOG_PERIOD_MS 10
+#define LOG_RECORD_MAX 4000
+
 // モード1の直進で前壁の見落としに気付いたとき、区画中心を越えて減速してよい距離の上限[mm](設計メモ §15)
 #define FRONT_GUARD_OVERRUN_MAX 20
 
 // モード3・5・8で、距離では区画境界に着いたが前壁のしきい値に届いていないときに延長する距離の上限[mm]
 // (設計メモ §4・§11)
 #define DYNAMIC_EXTEND_LEN 15
+
+// モード2・3の1区画の直進で、前センサのしきい値で区画境界とみなしてよい最大の手前の距離[mm](設計メモ §18)。
+// 前壁がない区画を直進するので、次の前壁は354mm以上先にある。走り始めてすぐしきい値を超えたら、
+// 機体が傾いて横の壁を読んだとみなして使わない
+#define DYNAMIC_EARLY_MAX 40
+
+// 前壁で止まる距離を合わせる(設計メモ §19)。減速中に前センサの値がFRONT_STOP_TH(ベース値。sen_ratioを掛けて使う)に
+// 届いた所を、止まる位置のFRONT_STOP_REMAIN[mm]手前とみなす。実機のモード2のログ(探索の速度・加速度1.0)で、
+// 止まる位置の50mm手前の値の中央値が480だった。値は止まる10〜20mm手前で最大(600〜760)になり、
+// その先は壁に近づくほど下がるので、値が単調に増える範囲の値を使う。前センサの向きを変えたら測り直す
+#define FRONT_STOP_TH 480
+#define FRONT_STOP_REMAIN 50
+// 合わせる距離の上限[mm]。超えたら読み違いとみなして使わない。回転の後のずれは実機で最大約20mmだった
+#define FRONT_STOP_CORR_MAX 25
+// 止まる距離を合わせた後の減速度の範囲(search_accelに対する倍率)
+#define FRONT_STOP_ACCEL_MIN 0.5
+#define FRONT_STOP_ACCEL_MAX 2.0
+
+// 壁切れ補正(設計メモ §17)。期待する位置とのずれがEDGE_WINDOW[mm]以内のときだけ、ずれのEDGE_GAIN倍だけ
+// 位置を直す。壁がEDGE_WALL_MIN_LEN[mm]以上続いてから切れたときだけ壁切れとみなす
+#define EDGE_WINDOW 10
+#define EDGE_GAIN 0.5f
+#define EDGE_WALL_MIN_LEN 20
+// 走行関数のedge_originに渡すと、壁切れ補正をしない
+#define EDGE_ORIGIN_OFF (-1)
 
 // ---- センサの読み取り ----
 

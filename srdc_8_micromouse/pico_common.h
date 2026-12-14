@@ -44,6 +44,7 @@
 #include "search.h"         // 探索走行
 #include "flash.h"          // SPIFFS 読み書き(Flash.cpp)
 #include "web.h"            // WebServer(webserver.cpp)
+#include "log.h"            // 走行ログ(log.cpp)
 // clang-format on
 // IWYU pragma: end_exports
 

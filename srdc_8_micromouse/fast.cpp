@@ -188,6 +188,7 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
 
   // 曲がり角までの区間をまとめて走行する
   while (!g_map.posIn(gx, gy, gx2, gy2)) {
+    if (g_run.aborted) return;  // スイッチで強制終了した(設計メモ §8)
     switch (g_map.fastPathNext(&glob_nextdir)) {
       case front:
         straight_count++;
@@ -199,7 +200,7 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
           straight_count = 0;
         }
         ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
-        g_run.decelerate(HALF_SECTION, turn_speed);
+        g_run.decelerate(HALF_SECTION, turn_speed, true);
         g_run.rotate(right, 1);
         g_run.accelerate(HALF_SECTION, turn_speed);
         break;
@@ -210,7 +211,7 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
           straight_count = 0;
         }
         ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
-        g_run.decelerate(HALF_SECTION, turn_speed);
+        g_run.decelerate(HALF_SECTION, turn_speed, true);
         g_run.rotate(left, 1);
         g_run.accelerate(HALF_SECTION, turn_speed);
         break;
@@ -230,7 +231,7 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
   // 復路の探索が最初の向きを未知の壁で決めないよう、入ったゴール区画の壁を記録する(設計メモ §11)
   g_map.wallSet(g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
   ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
-  g_run.decelerate(HALF_SECTION, turn_speed);
+  g_run.decelerate(HALF_SECTION, turn_speed, true);
 }
 
 // 既知の迷路情報から直進区間をまとめて最短走行(スラローム版)。最短のセットを使う
@@ -281,6 +282,7 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
 
   // 曲がり角までの区間をまとめて走行する
   while (!g_map.posIn(gx, gy, gx2, gy2)) {
+    if (g_run.aborted) return;  // スイッチで強制終了した(設計メモ §8)
     const t_local_direction dir = g_map.fastPathNext(&glob_nextdir);
     switch (dir) {
       case front:
@@ -313,7 +315,7 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
           straight_count = 0;
         }
         ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
-        g_run.decelerate(HALF_SECTION, g_run.speed);
+        g_run.decelerate(HALF_SECTION, g_run.speed, true);
         g_search.turnBack(
           g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
         g_run.accelerate(HALF_SECTION, g_run.slalom_speed);
@@ -336,5 +338,5 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
   const bool goal_wall_l = g_sensor.sen_l.value > g_sensor.sen_l.th_wall_slalom;
   g_map.wallSet(g_sensor.sen_f.is_wall, goal_wall_r, goal_wall_l);
   ledWallShow(goal_wall_l, g_sensor.sen_f.is_wall, goal_wall_r);
-  g_run.decelerate(HALF_SECTION, g_run.speed);
+  g_run.decelerate(HALF_SECTION, g_run.speed, true);
 }

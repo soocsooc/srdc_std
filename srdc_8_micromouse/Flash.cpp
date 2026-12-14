@@ -103,6 +103,8 @@ static const t_param_entry param_table[] = {
   {"uturn_back_len", PARAM_SHORT, &g_run.uturn_back_len, UTURN_BACK_LEN_INIT, 1, SECTION},
   {"wall_return_len", PARAM_SHORT, &g_run.wall_return_len, WALL_RETURN_LEN_INIT, 1, SECTION},
   {"uturn_speed", PARAM_SHORT, &g_run.uturn_speed, UTURN_SPEED_INIT, SPEED_RANGE},
+  {"edge_pos_r", PARAM_SHORT, &g_run.edge_pos_r, EDGE_POS_R_INIT, 0, SECTION - 1},
+  {"edge_pos_l", PARAM_SHORT, &g_run.edge_pos_l, EDGE_POS_L_INIT, 0, SECTION - 1},
 };
 static const int PARAM_COUNT = sizeof(param_table) / sizeof(param_table[0]);
 
@@ -290,25 +292,49 @@ static void paramSerialExec(String line)
     if (!g_fast.pathShow(args.toInt())) Serial.println("usage: path <4|5|8>");
     return;
   }
+  if (cmd.equals("log")) {
+    logPrint();  // 走行モード9と同じ出力
+    return;
+  }
   if (cmd.equals("set")) {
-    int sp2 = args.indexOf(' ');
-    if (sp2 < 0) {
-      Serial.println("usage: set <key> <value>");
-      return;
-    }
-    String key = args.substring(0, sp2);
-    String value = args.substring(sp2 + 1);
-    value.trim();
-    const short old_maze_x = g_map.maze_x, old_maze_y = g_map.maze_y;
-    if (!paramSet(key, value)) {
-      Serial.printf("unknown key: %s\r\n", key.c_str());
-      return;
-    }
-    paramCommit(old_maze_x, old_maze_y);
-    for (int i = 0; i < PARAM_COUNT; i++) {
-      if (key.equals(param_table[i].key)) {
-        Serial.printf("%s = %s\r\n", param_table[i].key, paramFormat(param_table[i]).c_str());
+    // 「キー 値」の組を並べて書ける。ゴールや迷路の大きさは、組をすべて設定してからまとめて検証する。
+    // 1組ずつ検証すると、途中の組み合わせ(スタートを含むゴールなど)で初期値に戻ってしまう
+    static const int SET_PAIR_MAX = 8;
+    String keys[SET_PAIR_MAX], values[SET_PAIR_MAX];
+    int n = 0;
+    bool ok = true;
+    while (args.length() > 0) {
+      const int sp_k = args.indexOf(' ');
+      if ((sp_k < 0) || (n >= SET_PAIR_MAX)) {
+        ok = false;
+        break;
       }
+      keys[n] = args.substring(0, sp_k);
+      args = args.substring(sp_k + 1);
+      args.trim();
+      const int sp_v = args.indexOf(' ');
+      values[n] = (sp_v < 0) ? args : args.substring(0, sp_v);
+      args = (sp_v < 0) ? "" : args.substring(sp_v + 1);
+      args.trim();
+      n++;
+    }
+    if (!ok || (n == 0)) {
+      Serial.println("usage: set <key> <value> [<key> <value> ...]");
+      return;
+    }
+    // 知らないキーがあれば、どれも設定しない
+    for (int j = 0; j < n; j++) {
+      if (paramIndex(keys[j]) < 0) {
+        Serial.printf("unknown key: %s\r\n", keys[j].c_str());
+        return;
+      }
+    }
+    const short old_maze_x = g_map.maze_x, old_maze_y = g_map.maze_y;
+    for (int j = 0; j < n; j++) paramSet(keys[j], values[j]);
+    paramCommit(old_maze_x, old_maze_y);
+    for (int j = 0; j < n; j++) {
+      const t_param_entry & e = param_table[paramIndex(keys[j])];
+      Serial.printf("%s = %s\r\n", e.key, paramFormat(e).c_str());
     }
     buzzerEnable(INC_FREQ);
     delay(30);
@@ -316,7 +342,7 @@ static void paramSerialExec(String line)
     return;
   }
   Serial.println(
-    "commands: list [group] | list_r | list_a | map | path <mode> | set <key> <value>");
+    "commands: list [group] | list_r | list_a | map | path <mode> | log | set <key> <value> ...");
 }
 
 // USBシリアルからのパラメータ設定コマンドを受け付ける(ブロックしない)

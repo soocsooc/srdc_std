@@ -85,5 +85,7 @@ void stepperHzSet(double hz_l, double hz_r);
 void stepperStop(void);
 void stepperCounterClear(void);
 void stepperCounterGet(int * l, int * r);
+// パルスを出している間true。左右の回転方向(+1:前進、-1:後退)も返す
+bool stepperMoving(int * sign_l, int * sign_r);
 
 #endif  // DEVICE_H_

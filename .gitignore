@@ -78,3 +78,7 @@ __pycache__/
 
 # ローカルの練習用迷路の設定(parameter.h の迷路とゴールの初期値を上書きする)
 parameter_local.h
+
+# 実機の走行ログ(シリアルの log の出力などを保存したもの)
+srdc_8_micromouse/logfiles/
+srdc_8_micromouse/log.txt
