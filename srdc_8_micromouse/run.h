@@ -80,6 +80,12 @@ public:
   // 横壁が切れたと判定する区画境界からの位置[mm]。0ならその側では壁切れ補正をしない(設計メモ §17)
   short edge_pos_r;
   short edge_pos_l;
+  // accelerate()で走り出してから、片壁の壁制御で壁から離れる向きの補正だけを使う距離[mm]。0なら制限しない(設計メモ §18)
+  short accel_wall_hold;
+  // 減速中に前センサの値がfront_stop_th(ベース値)に届いた所を、止まる位置のfront_stop_remain[mm]手前とみなす。
+  // front_stop_thが0なら合わせない(設計メモ §19)
+  short front_stop_th;
+  short front_stop_remain;
   t_control con_wall;
 
   float tire_diameter;
@@ -94,6 +100,8 @@ public:
   // スイッチによる強制終了(設計メモ §8)。abortArm()の後、制御割り込みがスイッチを見て、押されたら
   // パルスを止めてabortedをtrueにする。以後の走行関数は動かずにすぐ戻る。abortClear()で元に戻す
   volatile bool aborted;
+  // trueの間、interrupt()は片壁の壁制御で壁から離れる向きの補正だけを使う(accelerate()の走り出し、設計メモ §18)
+  volatile bool wall_hold;
 
   RUN();
   void abortArm(void);

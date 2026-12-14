@@ -453,7 +453,8 @@ Web ページの最下部にも同じ内容を表示しています。
 | `TH_SEN_F_APPROACH_INIT` | 285 | モード 2 の到達しきい値（前センサの値） |
 | `TH_SEN_F_APPROACH_SLALOM_INIT` | 300 | モード 3 の到達しきい値（前センサの値） |
 | `FRONT_APPROACH_PCT`／`FRONT_APPROACH_SLALOM_PCT` | 70／75 | 調整モード 10 で、壁ありの値に掛けて到達しきい値にする比率 [%] |
-| `FRONT_STOP_TH`／`FRONT_STOP_REMAIN` | 480／50 | 減速中に前センサの値が `FRONT_STOP_TH` に届いた所を、止まる位置の `FRONT_STOP_REMAIN` [mm] 手前とみなす（[設計メモ §19](DESIGN_NOTES.md)） |
+| `FRONT_STOP_TH_INIT`／`FRONT_STOP_REMAIN_INIT` | 480／50 | 減速中に前センサの値が `front_stop_th` に届いた所を、止まる位置の `front_stop_remain` [mm] 手前とみなす。`front_stop_th` が 0 なら使わない（[設計メモ §19](DESIGN_NOTES.md)） |
+| `ACCEL_WALL_HOLD_INIT` | 40 | 走り出してから、片壁の壁制御で壁から離れる向きの補正だけを使う距離 [mm]。0 なら制限しない（[設計メモ §18](DESIGN_NOTES.md)） |
 | （`th_sen_r/l_slalom` の初期値） | `TH_SEN_R/L_INIT` と同じ | モード 3 の側壁しきい値 |
 | `SEN_RATIO_INIT` | 100 | センサのベース値に掛ける倍率 [%] |
 | `MAZESIZE_X/Y_INIT` | 16／16 | 迷路の大きさ [区画]。`parameter_local.h` で変えられる（§9） |
