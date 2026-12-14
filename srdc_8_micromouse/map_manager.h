@@ -113,6 +113,12 @@ private:
   void stepMapInit(int x, int y, int x2, int y2);
   void goalStepsEqualize(int x, int y, int x2, int y2);
   bool inGoalArea(int cx, int cy);  // (cx,cy)がゴールの長方形内か
+  // (x,y)からdir側の隣の区画が迷路の中にあればtrue。隣の座標を*nx,*nyに返す
+  bool neighborPos(int x, int y, int dir, int * nx, int * ny);
+  // neighborPos()に加えて、間に壁がない(WALLでない)ならtrue
+  bool neighborGet(int x, int y, int dir, int * nx, int * ny);
+  // (x,y)のdir側の壁と、隣の区画の向かい側の壁を記録する
+  void wallBothSet(unsigned char x, unsigned char y, t_global_direction dir, bool is_wall);
   int priorityGet(unsigned char x, unsigned char y, t_global_direction dir);
 };
 
