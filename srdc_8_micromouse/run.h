@@ -105,7 +105,8 @@ public:
   void accelerate(int len, int finish_speed);
   // edge_originは、カウンタが0の位置が区画境界から何mmか。渡すと壁切れ補正をする(設計メモ §17)
   void oneStep(int len, int init_speed, int edge_origin = EDGE_ORIGIN_OFF);
-  void decelerate(int len, float init_speed);
+  // front_stop=trueなら、前壁が見えたときに止まる距離を前センサの値で合わせる(設計メモ §19)
+  void decelerate(int len, float init_speed, bool front_stop = false);
   int stoppableSpeed(int len);
   void rotate(t_local_direction dir, int times);
   void slalom(t_local_direction dir, float angle);

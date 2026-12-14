@@ -327,10 +327,31 @@ void RUN::oneStep(int len, int init_speed, int edge_origin)
   stay(init_speed);
 }
 
-// 指定速度から減速して停止
-void RUN::decelerate(int len, float init_speed)
+// 指定速度から減速して停止。front_stop=trueなら、前センサの値がFRONT_STOP_THに届いた所を
+// 止まる位置のFRONT_STOP_REMAIN[mm]手前とみなして、止まる距離を合わせる(設計メモ §19)
+void RUN::decelerate(int len, float init_speed, bool front_stop)
 {
   int obj_step;
+  float len_eff = (float)len;  // 前壁で合わせた後の目標距離[mm]
+  bool front_done = !front_stop;
+  const int th_stop = (int)(((long)FRONT_STOP_TH * g_sensor.ratio_pct + 50) / 100);
+  // 前センサの値がth_stopに届いたら、目標距離を今の距離+FRONT_STOP_REMAINにする。ずれが
+  // FRONT_STOP_CORR_MAXを超えるときは読み違いとみなして使わない。減速中なら、新しい残りの距離で
+  // 止まり切れる加速度にし直す
+  auto frontStopCheck = [&](bool braking) {
+    if (front_done || (g_sensor.sen_f.value < th_stop)) return;
+    front_done = true;
+    const float target = (float)step_lr_len + FRONT_STOP_REMAIN;
+    if (fabsf(target - (float)len) > FRONT_STOP_CORR_MAX) return;
+    len_eff = target;
+    obj_step = (int)(len_eff * 2.0f / pulse);
+    if (braking) {
+      const double rem = (double)FRONT_STOP_REMAIN;
+      double a = (speed * speed - (double)MIN_SPEED * MIN_SPEED) / (2.0 * 1000.0 * rem);
+      a = constrain(a, FRONT_STOP_ACCEL_MIN * search_accel, FRONT_STOP_ACCEL_MAX * search_accel);
+      accel = -a;
+    }
+  };
 
   controlInterruptStop();
   accel = search_accel;
@@ -347,9 +368,10 @@ void RUN::decelerate(int len, float init_speed)
     stepGet();
     speedSet(speed_target_l, speed_target_r);
     if (aborted) break;
+    frontStopCheck(false);
     if (
       // 停止に必要な距離へ入ったら減速を開始
-      (int)(len - step_lr_len) <
+      (int)(len_eff - step_lr_len) <
       (int)(((speed * speed) - (MIN_SPEED * MIN_SPEED)) / (2.0 * 1000.0 * accel))) {
       break;
     }
@@ -361,6 +383,7 @@ void RUN::decelerate(int len, float init_speed)
     stepGet();
     speedSet(speed_target_l, speed_target_r);
     if (aborted) break;
+    frontStopCheck(true);
     if (step_lr > obj_step) {
       break;
     }

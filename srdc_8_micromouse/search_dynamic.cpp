@@ -66,28 +66,50 @@ void SEARCH::adachiDynamic(char gx, char gy, char gx2, char gy2)
   // センサで壁情報を更新し、次の方向へ進む
   while (!g_map.posIn(gx, gy, gx2, gy2)) {
     if (g_run.aborted) return;  // スイッチで強制終了した(設計メモ §8)
-    g_map.wallSet(g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
-    ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
+    // 記録と、前壁を見落としたときの記録し直しに同じ値を使うよう、ここで1回だけ読む
+    const bool wall_f = g_sensor.sen_f.is_wall;
+    const bool wall_r = g_sensor.sen_r.is_wall;
+    const bool wall_l = g_sensor.sen_l.is_wall;
+    g_map.wallSet(wall_f, wall_r, wall_l);
+    ledWallShow(wall_l, wall_f, wall_r);
 
     switch (g_map.nextDirGet(gx, gy, gx2, gy2, &glob_nextdir)) {
       case front:
-        // 区画境界から走るので、壁切れ補正には0を渡す(設計メモ §17)。前壁は354mm以上先なので、
-        // 走り始めてすぐ前センサの値がしきい値を超えても区画境界とみなさない(設計メモ §18)
-        g_run.oneStepDynamic(
-          SECTION, cruise_speed, g_sensor.th_approach, false, 0, 0, SECTION - DYNAMIC_EARLY_MAX);
+        // 前半は前壁の見落としを見張り、後半は前センサで区画境界を判定する(設計メモ §15・§18)。
+        // 見落としていたら区画中心で止まっているので、前壁を記録し直して向きを選び直す
+        if (straightGuarded(cruise_speed, g_sensor.th_approach)) {
+          g_map.wallSet(true, wall_r, wall_l);
+          ledWallShow(wall_l, true, wall_r);
+          switch (g_map.nextDirGet(gx, gy, gx2, gy2, &glob_nextdir)) {
+            case right:
+              g_run.rotate(right, 1);
+              break;
+            case left:
+              g_run.rotate(left, 1);
+              break;
+            case rear:
+              turnBack(true, wall_r, wall_l);  // 前壁に当てて位置を補正できる
+              break;
+            case front:  // 前壁を記録したので選ばれない
+            case loca_dir_error:
+              // motorDisable()はnextDirGet()の中で実行済み(設計メモ §8)
+              return;
+          }
+          g_run.accelerate(HALF_SECTION, cruise_speed);
+        }
         break;
       case right:
-        g_run.decelerate(HALF_SECTION, cruise_speed);
+        g_run.decelerate(HALF_SECTION, cruise_speed, true);
         g_run.rotate(right, 1);
         g_run.accelerate(HALF_SECTION, cruise_speed);
         break;
       case left:
-        g_run.decelerate(HALF_SECTION, cruise_speed);
+        g_run.decelerate(HALF_SECTION, cruise_speed, true);
         g_run.rotate(left, 1);
         g_run.accelerate(HALF_SECTION, cruise_speed);
         break;
       case rear:
-        g_run.decelerate(HALF_SECTION, cruise_speed);
+        g_run.decelerate(HALF_SECTION, cruise_speed, true);
         g_run.rotate(right, 2);
         g_run.accelerate(HALF_SECTION, cruise_speed);
         break;
@@ -102,7 +124,7 @@ void SEARCH::adachiDynamic(char gx, char gy, char gx2, char gy2)
 
   g_map.wallSet(g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
   ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
-  g_run.decelerate(HALF_SECTION, cruise_speed);
+  g_run.decelerate(HALF_SECTION, cruise_speed, true);
 }
 
 // adachiDynamic()の90度旋回を、区画境界からのslalomCell()に置き換えた版(止まらずに曲がる)。
@@ -169,7 +191,7 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
         break;
       case rear:
         // 当てる壁のある側へ回る(設計メモ §5)
-        g_run.decelerate(HALF_SECTION, g_run.speed);
+        g_run.decelerate(HALF_SECTION, g_run.speed, true);
         turnBack(g_sensor.sen_f.is_wall, is_wall_r, is_wall_l);
         g_run.accelerate(HALF_SECTION, cruise_speed);
         break;
@@ -186,5 +208,5 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
   const bool goal_wall_l = g_sensor.sen_l.value > g_sensor.sen_l.th_wall_slalom;
   g_map.wallSet(g_sensor.sen_f.is_wall, goal_wall_r, goal_wall_l);
   ledWallShow(goal_wall_l, g_sensor.sen_f.is_wall, goal_wall_r);
-  g_run.decelerate(HALF_SECTION, g_run.speed);
+  g_run.decelerate(HALF_SECTION, g_run.speed, true);
 }

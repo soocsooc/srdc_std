@@ -33,7 +33,7 @@ public:
   void slalomSequenceCheck(void);
   void straightSensorDiag(float section_check);
   void slalomTurnCheck(t_local_direction dir);
-  void frontThresholdCalib(void);
+  void sensorCalib(void);
   void mapView(void);  // Flashに保存した迷路をシリアルへ表示
   // g_mapの壁情報をシリアルへ表示する。cellがnullptrでなければ、区画(x,y)の中にcell(x,y)の2文字を出す
   void mapDraw(const char * (*cell)(int x, int y) = nullptr);

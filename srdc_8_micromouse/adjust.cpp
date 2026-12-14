@@ -181,8 +181,8 @@ void ADJUST::slalomTurnCheck(t_local_direction dir)
   motorDisable();
 }
 
-// 「決定」を待って前センサを約1秒平均し、ベース値(Sensor ratio=100%相当)で返す。「次」ならfalse
-static bool frontSensorSample(short * f)
+// 「決定」を待って前・右・左のセンサを約1秒平均し、ベース値(Sensor ratio=100%相当)で返す。「次」ならfalse
+static bool sensorSample(short * f, short * r, short * l)
 {
   const int samples = 100;
   unsigned char sw;
@@ -190,13 +190,17 @@ static bool frontSensorSample(short * f)
   if (sw != SW_CM) return false;
   delay(500);  // スイッチを押した手がセンサにかからないよう待つ
 
-  long sum = 0;
+  long sum_f = 0, sum_r = 0, sum_l = 0;
   for (int i = 0; i < samples; i++) {
-    sum += g_sensor.sen_f.value;
+    sum_f += g_sensor.sen_f.value;
+    sum_r += g_sensor.sen_r.value;
+    sum_l += g_sensor.sen_l.value;
     delay(10);
   }
   const long div = (long)samples * g_sensor.ratio_pct / 100;
-  *f = (short)((sum + div / 2) / div);
+  *f = (short)((sum_f + div / 2) / div);
+  *r = (short)((sum_r + div / 2) / div);
+  *l = (short)((sum_l + div / 2) / div);
   return true;
 }
 
@@ -252,39 +256,91 @@ void ADJUST::mapDraw(const char * (*cell)(int x, int y))
   Serial.printf("\x1b[0m");
 }
 
-// 機体の中心を区画境界に合わせて置き、次の区画の奥の壁(174mm先)あり→なしで前センサを測り、測定値と平均(th_sen_f)を
-// 保存する。壁の判定と同じ位置で測るので、平均がそのまま閾値に使える。区画境界に着いたと判断する到達しきい値
-// (th_sen_f_approach・th_sen_f_approach_slalom)も、壁ありの値から決めて保存する
-// LEDは前壁あり=0b0110、なし=0b1001。「次」で中止。詳細は設計メモ §7参照
-void ADJUST::frontThresholdCalib(void)
+// センサの基準値としきい値をまとめて測って保存する(設計メモ §7)。どの手順も機体の中心を区画境界に合わせて置く。
+// 区画境界では横センサの光が次の区画の横壁の中ほどに当たるので、柱を読まない。前センサの壁の判定も区画境界で行う。
+// 手順ごとにLEDで番号(1〜4)を出し、「決定」で測る。「次」でその手順を飛ばし、前の値のままにする
+//   1. 左右の中央。次の区画の左右の壁と奥の壁(174mm先)あり → 横センサの基準値、前センサの壁ありの値
+//   2. 次の区画の3枚の壁を外す(その先の壁は残す) → 前・横センサの壁なしの値
+//   3. 横の壁を戻し、左の壁に寄せる → 右センサが遠い壁を見たときの値
+//   4. 右の壁に寄せる → 左センサが遠い壁を見たときの値
+// しきい値は、前センサは壁あり(1)となし(2)の相乗平均、横センサは遠い壁(3・4)と壁なし(2)の平均にする。
+// 到達しきい値は前センサの壁ありの値から決める。測った値から決まるものだけを書き換えて保存する
+void ADJUST::sensorCalib(void)
 {
-  short f_wall, f_nowall;
-
-  Serial.println("place center on cell boundary, wall at far side of next cell -> SW");
-  ledSet(0b0110);
-  if (!frontSensorSample(&f_wall)) return;
-  Serial.printf("wall    f=%d\r\n", f_wall);
-  g_misc.buttonOk();
-
-  Serial.println("remove the wall (keep the wall 2 cells ahead) -> SW");
-  ledSet(0b1001);
-  if (!frontSensorSample(&f_nowall)) return;
-  Serial.printf("no wall f=%d\r\n", f_nowall);
-
   t_sensor_base & b = g_sensor.base;
-  b.f_wall = f_wall;
-  b.f_nowall = f_nowall;
-  b.th_f = (f_wall + f_nowall) / 2;
-  b.th_approach = (short)(((long)f_wall * FRONT_APPROACH_PCT + 50) / 100);
-  b.th_approach_slalom = (short)(((long)f_wall * FRONT_APPROACH_SLALOM_PCT + 50) / 100);
+  short f, r, l;
+  short r_nowall = 0, l_nowall = 0, r_far = 0, l_far = 0;
+  bool got_wall = false, got_nowall = false, got_far_r = false, got_far_l = false;
+
+  Serial.println("[1/4] center on cell boundary, centered left-right, walls left/right/far side of next cell");
+  Serial.println("      -> SW (next: skip)");
+  ledSet(0b0001);
+  if (sensorSample(&f, &r, &l)) {
+    b.ref_r = r;
+    b.ref_l = l;
+    b.f_wall = f;
+    got_wall = true;
+    Serial.printf("      ref_sen_r=%d ref_sen_l=%d sen_f_wall=%d\r\n", r, l, f);
+    g_misc.buttonOk();
+  }
+
+  Serial.println("[2/4] remove the 3 walls of the next cell (keep the walls beyond) -> SW (next: skip)");
+  ledSet(0b0010);
+  if (sensorSample(&f, &r, &l)) {
+    b.f_nowall = f;
+    r_nowall = r;
+    l_nowall = l;
+    got_nowall = true;
+    Serial.printf("      sen_f_nowall=%d r=%d l=%d\r\n", f, r, l);
+    g_misc.buttonOk();
+  }
+
+  Serial.println("[3/4] put the side walls back, push the body against the LEFT wall -> SW (next: skip)");
+  ledSet(0b0100);
+  if (sensorSample(&f, &r, &l)) {
+    r_far = r;
+    got_far_r = true;
+    Serial.printf("      r=%d\r\n", r);
+    g_misc.buttonOk();
+  }
+
+  Serial.println("[4/4] push the body against the RIGHT wall -> SW (next: skip)");
+  ledSet(0b1000);
+  if (sensorSample(&f, &r, &l)) {
+    l_far = l;
+    got_far_l = true;
+    Serial.printf("      l=%d\r\n", l);
+  }
+
+  if (!got_wall && !got_nowall && !got_far_r && !got_far_l) {
+    Serial.println("nothing measured");
+    return;
+  }
+  // 前センサは、片方だけ測ったときも保存済みのもう片方と組み合わせる。値は距離のおよそ2乗に反比例するので、
+  // 相乗平均にして、壁ありの側の遅れと壁なしの側の進みすぎに同じくらいの余裕を持たせる(設計メモ §7)。
+  // 壁なしの値が0に近いとしきい値が下がりすぎるので、壁ありの値の1/16を下限にする
+  if (got_wall || got_nowall) {
+    const float nowall = max((float)b.f_nowall, (float)b.f_wall / 16.0f);
+    b.th_f = (short)lroundf(sqrtf((float)b.f_wall * nowall));
+  }
+  if (got_wall) {
+    b.th_approach = (short)(((long)b.f_wall * FRONT_APPROACH_PCT + 50) / 100);
+    b.th_approach_slalom = (short)(((long)b.f_wall * FRONT_APPROACH_SLALOM_PCT + 50) / 100);
+  }
+  // 横センサの壁なしの値は保存しないので、しきい値は手順2と3(4)を両方測ったときだけ作る。
+  // モード3の側壁しきい値も同じ値にする(設計メモ §5)
+  if (got_nowall && got_far_r) b.th_r = b.th_r_slalom = (r_far + r_nowall) / 2;
+  if (got_nowall && got_far_l) b.th_l = b.th_l_slalom = (l_far + l_nowall) / 2;
   paramApply();
   paramWrite();
+  Serial.printf(
+    "ref_sen_r=%d ref_sen_l=%d th_sen_r=%d th_sen_l=%d (th_sen_r/l_slalom too)\r\n", b.ref_r,
+    b.ref_l, b.th_r, b.th_l);
   Serial.printf(
     "th_sen_f=%d th_sen_f_approach=%d th_sen_f_approach_slalom=%d (base)\r\n", b.th_f,
     b.th_approach, b.th_approach_slalom);
   g_misc.buttonOk();
 }
-
 // 「決定」(SW2)がこの時間以上押され続けたら、調整メニューから走行モードの選択へ戻る
 static const uint32_t MENU_EXIT_HOLD_MS = 1000;
 
@@ -382,7 +438,7 @@ void ADJUST::modeListPrint(void)
     "7: slalom sequence check",
     "8: straight sensor diag",
     "9: slalom turn check (right)",
-    "10: front threshold calib (cell boundary, wall at far side of next cell -> no wall)",
+    "10: sensor calib (side ref/threshold, front threshold/approach)",
     "11: map view (serial)",
   };
   for (const char * n : names) Serial.println(n);
@@ -453,7 +509,7 @@ unsigned char ADJUST::modeExec(unsigned char l_mode)
       slalomTurnCheck(right);  // 単発の旋回の確認(左を確認するときはleftへ変更)
       break;
     case 10:
-      frontThresholdCalib();  // 区画境界で次の区画の奥の壁あり/なしを測り、平均を前センサ閾値にする
+      sensorCalib();  // 区画境界に置いて、横センサの基準値・しきい値と前センサのしきい値をまとめて測る
       break;
     case 11:
       mapView();  // Flashに保存した迷路をシリアルモニタに表示
