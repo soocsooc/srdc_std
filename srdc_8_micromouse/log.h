@@ -21,11 +21,11 @@
 // logStart()に渡すモード番号。走行モードはそのまま、調整モードはこの値を足す
 #define LOG_MODE_ADJUST 100
 
-void logInit(void);        // 記録用のメモリを確保する(setup()で1回)
-void logStart(int mode);   // 記録を消して、記録を始める
-void logStop(void);        // 記録を止め、1件以上あれば/log.binへ保存する(モータを止めてから呼ぶ)
+void logInit(void);       // 記録用のメモリを確保する(setup()で1回)
+void logStart(int mode);  // 記録を消して、記録を始める
+void logStop(void);  // 記録を止め、1件以上あれば/log.binへ保存する(モータを止めてから呼ぶ)
 // 1kHzの制御割り込み(RUN::interrupt())から呼ぶ。モータが動いている間だけ、LOG_PERIOD_MSごとに1件記録する
 void logSample(double speed, double speed_l, double speed_r, bool wall_ctrl, bool turn);
-void logPrint(void);       // 記録(RAMになければ/log.bin)をCSVでシリアルへ出力する
+void logPrint(void);  // 記録(RAMになければ/log.bin)をCSVでシリアルへ出力する
 
 #endif /* SRC_LOG_H_ */

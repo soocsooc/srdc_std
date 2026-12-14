@@ -337,7 +337,7 @@ void RUN::decelerate(int len, float init_speed, bool front_stop)
   const int th_stop = (int)(((long)FRONT_STOP_TH * g_sensor.ratio_pct + 50) / 100);
   // 前センサの値がth_stopに届いたら、目標距離を今の距離+FRONT_STOP_REMAINにする。ずれが
   // FRONT_STOP_CORR_MAXを超えるときは読み違いとみなして使わない。減速中なら、新しい残りの距離で
-  // 止まり切れる加速度にし直す
+  // 止まり切れる減速度にし直す
   auto frontStopCheck = [&](bool braking) {
     if (front_done || (g_sensor.sen_f.value < th_stop)) return;
     front_done = true;

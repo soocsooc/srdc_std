@@ -95,7 +95,7 @@ ESP32-DevKitC-32E（無印 ESP32）とモータドライバ EIC4311（SLA7078 �
 | 番号 | 関数 | 動作 |
 | --- | --- | --- |
 | 1 | `SEARCH::lefthandGetWall()` | 左手法で走りながら壁を記録する。ゴールに着くかスイッチを押すと止まり、迷路情報を保存。巡航速度は `stoppableSpeed(HALF_SECTION)` |
-| 2 | `SEARCH::adachiDynamic()` | 足立法でゴールまで探索 → 180° 回転 → ゴールアピール → スタートへ探索しながら戻る → 迷路情報を保存。前壁が見えたら区画境界とみなす `oneStepDynamic()` で進む（[設計メモ §4](DESIGN_NOTES.md)）。巡航速度は `stoppableSpeed(HALF_SECTION)` |
+| 2 | `SEARCH::adachiDynamic()` | 足立法でゴールまで探索 → 180° 回転 → ゴールアピール → スタートへ探索しながら戻る → 迷路情報を保存。前壁が見えたら区画境界とみなす `oneStepDynamic()` で進む（[設計メモ §4](DESIGN_NOTES.md)）。直進の前半で前壁の見落としを見張る（[設計メモ §15](DESIGN_NOTES.md)）。巡航速度は `stoppableSpeed(HALF_SECTION)` |
 | 3 | `SEARCH::adachiSlalomDynamic()` | モード 2 の 90° 旋回を `slalomCell()` にしたもの。到達判定と側壁にモード 3 専用のしきい値を使う（[設計メモ §4・§5](DESIGN_NOTES.md)）。巡航速度は `stoppableSpeed(HALF_SECTION)` |
 | 4 | `FAST::run()` | 保存した迷路情報で走行時間が最短の経路をゴールへ走る。復路はモード 2 の走り方で探索しながら戻り、迷路情報を保存 |
 | 5 | `FAST::runSlalom()` | モード 4 の 90° 旋回を `slalomCell()` にしたもの。復路はモード 3 の走り方で探索 |
@@ -183,7 +183,7 @@ mapWrite()
   3. 横の壁を戻し、機体を左の壁に寄せる → 右センサが遠い壁を見たときの値
   4. 機体を右の壁に寄せる → 左センサが遠い壁を見たときの値
 
-  前センサのしきい値（`th_sen_f`）は手順 1 と 2 の相乗平均（√(壁あり × 壁なし)）、到達しきい値（`th_sen_f_approach` と `_slalom`）は手順 1 の値の 70% と 75% にします。横センサのしきい値（`th_sen_r/l`）は、手順 3・4 と手順 2 の平均にし、モード 3 の側壁しきい値（`th_sen_r/l_slalom`）も同じ値にします。最後に決まった値をシリアルに出して保存します
+  前センサのしきい値（`th_sen_f`）は手順 1 と 2 の相乗平均（√(壁あり × 壁なし)）、到達しきい値（`th_sen_f_approach` と `_slalom`）は手順 1 の値の 70% と 75% にします。横センサのしきい値（`th_sen_r/l`）は手順 3・4 と手順 2 の平均にし、モード 3 の側壁しきい値（`th_sen_r/l_slalom`）も同じ値にします。最後に決まった値をシリアルに出して保存します
 
 ---
 

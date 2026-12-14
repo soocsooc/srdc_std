@@ -151,11 +151,11 @@ private:
   int step_lr_len, step_lr;
   bool th_reached;
   // 壁切れ補正の状態(設計メモ §17)。edgeBegin()で初期化し、走行のループでedgeCheck()を呼ぶ
-  int edge_origin;     // カウンタが0の位置の区画境界からの距離[mm]。EDGE_ORIGIN_OFFなら補正しない
-  bool edge_log;       // 見つけた壁切れをSerialへ出す
-  float edge_shift;    // 補正で直した距離の合計[mm]
-  int edge_last_k;     // 最後に補正した区画の番号。1区画で1回だけ補正する
-  bool edge_prev_r, edge_prev_l;    // 前回見た横壁の有無
+  int edge_origin;  // カウンタが0の位置の区画境界からの距離[mm]。EDGE_ORIGIN_OFFなら補正しない
+  bool edge_log;    // 見つけた壁切れをSerialへ出す
+  float edge_shift;  // 補正で直した距離の合計[mm]
+  int edge_last_k;   // 最後に補正した区画の番号。1区画で1回だけ補正する
+  bool edge_prev_r, edge_prev_l;   // 前回見た横壁の有無
   int edge_since_r, edge_since_l;  // 横壁が見え始めた走行距離[mm]
   void edgeBegin(int origin, bool log);
   bool edgeCheck(void);
