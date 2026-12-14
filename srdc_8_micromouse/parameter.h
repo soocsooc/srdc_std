@@ -85,9 +85,14 @@
 
 // 走行中に前壁が近づいたと判断する前センサの閾値(設計メモ §4)
 // モード2用とモード3用。速度が違うため別の値にしてある
-// 実機で合わせた値。区画境界で前壁を見たときの値(SEN_F_WALL_INITの301)より少し小さい
+// 実機で合わせた値。区画境界で前壁を見たときの値(SEN_F_WALL_INITの301)より少し小さい。
+// 調整モード10で測ると、壁ありの値にFRONT_APPROACH_PCT/FRONT_APPROACH_SLALOM_PCTを掛けた値で上書きされる
 #define TH_SEN_F_APPROACH_INIT 285
 #define TH_SEN_F_APPROACH_SLALOM_INIT 300
+// 調整モード10で、区画境界での壁ありの値に掛けて到達しきい値にする比率[%](設計メモ §7)。
+// 上のTH_SEN_F_APPROACH(_SLALOM)_INITとSEN_F_WALL_INITの比(285/301、300/301)から決めた
+#define FRONT_APPROACH_PCT 95
+#define FRONT_APPROACH_SLALOM_PCT 100
 
 // モード3の横壁の閾値(th_sen_r/l_slalom)の初期値はTH_SEN_R/L_INITと同じ(設計メモ §5)
 
@@ -109,6 +114,9 @@
 #define CON_WALL_KD_INIT 0.0
 #define CON_WALL_D_WINDOW_MS 60  // D項で誤差の差をとる間隔[ms]
 #define CON_WALL_D_HOLD_MM 20  // 制御に使う壁が変わってからD項を止めておく距離[mm]
+// accelerate()で走り出してから壁制御を止めておく距離[mm](設計メモ §18)。区画中心では横センサが前方の柱を、
+// 横が開いていると隣の区画の前方の壁を読み、実機のログでは約30mmまで続いた
+#define ACCEL_WALL_HOLD_MM 40
 
 // ---- 速さと加減速 ----
 
@@ -219,6 +227,11 @@
 // モード3・5・8で、距離では区画境界に着いたが前壁のしきい値に届いていないときに延長する距離の上限[mm]
 // (設計メモ §4・§11)
 #define DYNAMIC_EXTEND_LEN 15
+
+// モード2・3の1区画の直進で、前センサのしきい値で区画境界とみなしてよい最大の手前の距離[mm](設計メモ §18)。
+// 前壁がない区画を直進するので、次の前壁は354mm以上先にある。走り始めてすぐしきい値を超えたら、
+// 機体が傾いて横の壁を読んだとみなして使わない
+#define DYNAMIC_EARLY_MAX 40
 
 // 壁切れ補正(設計メモ §17)。期待する位置とのずれがEDGE_WINDOW[mm]以内のときだけ、ずれのEDGE_GAIN倍だけ
 // 位置を直す。壁がEDGE_WALL_MIN_LEN[mm]以上続いてから切れたときだけ壁切れとみなす

@@ -130,9 +130,10 @@ public:
   // extend_lenを渡すと、max_lenを走り切った時点で前壁が見えていれば(前センサの値がth_wallを超えていれば)、
   // thを超えるまで最大extend_len[mm]延長する(設計メモ §4)
   // edge_originはoneStep()と同じ。debug_log=trueなら、壁切れを見つけた位置もログに出す(設計メモ §17)
+  // th_min_len[mm]を走るまでは、前センサの値がthを超えても終えない(設計メモ §18)
   bool oneStepDynamic(
     int max_len, int init_speed, int th, bool debug_log = false, int extend_len = 0,
-    int edge_origin = EDGE_ORIGIN_OFF);
+    int edge_origin = EDGE_ORIGIN_OFF, int th_min_len = 0);
   // 走行開始時に位置を合わせる。後ろの壁に当ててからwall_return_len前進する。
   // uTurn()と同じuturn_back_len/wall_return_len/uturn_speedを使う(設計メモ §6)
   void alignStartPosition(void);

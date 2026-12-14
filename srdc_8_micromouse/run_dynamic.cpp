@@ -18,9 +18,11 @@
 
 // 前センサの値がthを超えるか、max_lenに達したら終えるoneStep()(設計メモ §4)。
 // debug_log=trueでログを出し、スイッチですぐstop()できる。中断したらtrueを返す。
-// 前センサの値で終えたかどうかはlastThReached()で分かる。edge_originを渡すと壁切れ補正をする(設計メモ §17)
+// 前センサの値で終えたかどうかはlastThReached()で分かる。edge_originを渡すと壁切れ補正をする(設計メモ §17)。
+// th_min_lenを走るまでは前センサの値で終えない(設計メモ §18)
 bool RUN::oneStepDynamic(
-  int max_len, int init_speed, int th, bool debug_log, int extend_len, int edge_origin)
+  int max_len, int init_speed, int th, bool debug_log, int extend_len, int edge_origin,
+  int th_min_len)
 {
   int obj_step, extend_step;
   unsigned long last_log_ms = 0;
@@ -65,7 +67,7 @@ bool RUN::oneStepDynamic(
       const bool wall_ahead = f > g_sensor.sen_f.th_wall;
       if (!wall_ahead || (step_lr > obj_step + extend_step)) break;
     }
-    if (f > th) {
+    if ((f > th) && (step_lr_len >= th_min_len)) {
       th_reached = true;
       break;  // 前センサの値で到達を判定
     }

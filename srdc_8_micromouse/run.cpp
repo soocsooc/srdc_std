@@ -266,7 +266,8 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
   }
 }
 
-// 最小速度から指定速度まで加速して直進
+// 最小速度から指定速度まで加速して直進。止まった区画中心から走り出すので、横センサが前方の柱や
+// 隣の区画の壁を読む間(ACCEL_WALL_HOLD_MM)は壁制御を止める(設計メモ §18)
 void RUN::accelerate(int len, int finish_speed)
 {
   int obj_step;
@@ -276,7 +277,7 @@ void RUN::accelerate(int len, int finish_speed)
   lower_speed_limit = (double)MIN_SPEED;
   speed = (double)MIN_SPEED;
   upper_speed_limit = (double)finish_speed;
-  con_wall.enable = true;
+  con_wall.enable = false;
   dirSet(MOT_FORWARD, MOT_FORWARD);
   speedSet(speed, speed);
   counterClear();
@@ -285,6 +286,7 @@ void RUN::accelerate(int len, int finish_speed)
 
   while (1) {
     stepGet();
+    if (!con_wall.enable && (step_lr_len >= ACCEL_WALL_HOLD_MM)) con_wall.enable = true;
     speedSet(speed_target_l, speed_target_r);
     if (aborted) break;
     if (step_lr > obj_step) {

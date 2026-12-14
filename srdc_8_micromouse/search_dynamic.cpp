@@ -71,8 +71,10 @@ void SEARCH::adachiDynamic(char gx, char gy, char gx2, char gy2)
 
     switch (g_map.nextDirGet(gx, gy, gx2, gy2, &glob_nextdir)) {
       case front:
-        // 区画境界から走るので、壁切れ補正には0を渡す(設計メモ §17)
-        g_run.oneStepDynamic(SECTION, cruise_speed, g_sensor.th_approach, false, 0, 0);
+        // 区画境界から走るので、壁切れ補正には0を渡す(設計メモ §17)。前壁は354mm以上先なので、
+        // 走り始めてすぐ前センサの値がしきい値を超えても区画境界とみなさない(設計メモ §18)
+        g_run.oneStepDynamic(
+          SECTION, cruise_speed, g_sensor.th_approach, false, 0, 0, SECTION - DYNAMIC_EARLY_MAX);
         break;
       case right:
         g_run.decelerate(HALF_SECTION, cruise_speed);
@@ -149,9 +151,11 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
     const t_local_direction local_dir = g_map.nextDirGet(gx, gy, gx2, gy2, &glob_nextdir);
     switch (local_dir) {
       case front:
-        // 区画境界から走るので、壁切れ補正には0を渡す(設計メモ §17)
+        // 区画境界から走るので、壁切れ補正には0を渡す(設計メモ §17)。走り始めてすぐ前センサの値が
+        // しきい値を超えても区画境界とみなさない(設計メモ §18)
         g_run.oneStepDynamic(
-          SECTION, cruise_speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN, 0);
+          SECTION, cruise_speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN, 0,
+          SECTION - DYNAMIC_EARLY_MAX);
         break;
       case right:
       case left:

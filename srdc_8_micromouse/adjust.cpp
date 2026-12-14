@@ -253,7 +253,8 @@ void ADJUST::mapDraw(const char * (*cell)(int x, int y))
 }
 
 // 機体の中心を区画境界に合わせて置き、次の区画の奥の壁(174mm先)あり→なしで前センサを測り、測定値と平均(th_sen_f)を
-// 保存する。壁の判定と同じ位置で測るので、平均がそのまま閾値に使える
+// 保存する。壁の判定と同じ位置で測るので、平均がそのまま閾値に使える。区画境界に着いたと判断する到達しきい値
+// (th_sen_f_approach・th_sen_f_approach_slalom)も、壁ありの値から決めて保存する
 // LEDは前壁あり=0b0110、なし=0b1001。「次」で中止。詳細は設計メモ §7参照
 void ADJUST::frontThresholdCalib(void)
 {
@@ -274,9 +275,13 @@ void ADJUST::frontThresholdCalib(void)
   b.f_wall = f_wall;
   b.f_nowall = f_nowall;
   b.th_f = (f_wall + f_nowall) / 2;
+  b.th_approach = (short)(((long)f_wall * FRONT_APPROACH_PCT + 50) / 100);
+  b.th_approach_slalom = (short)(((long)f_wall * FRONT_APPROACH_SLALOM_PCT + 50) / 100);
   paramApply();
   paramWrite();
-  Serial.printf("th_sen_f=%d (base)\r\n", b.th_f);
+  Serial.printf(
+    "th_sen_f=%d th_sen_f_approach=%d th_sen_f_approach_slalom=%d (base)\r\n", b.th_f,
+    b.th_approach, b.th_approach_slalom);
   g_misc.buttonOk();
 }
 
@@ -377,7 +382,7 @@ void ADJUST::modeListPrint(void)
     "7: slalom sequence check",
     "8: straight sensor diag",
     "9: slalom turn check (right)",
-    "10: front threshold calib (center, wall 1 cell ahead -> no wall)",
+    "10: front threshold calib (cell boundary, wall at far side of next cell -> no wall)",
     "11: map view (serial)",
   };
   for (const char * n : names) Serial.println(n);
