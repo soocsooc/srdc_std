@@ -16,6 +16,7 @@
 #define SRC_RUN_H_
 
 #include "map_manager.h"  // t_local_direction
+#include "parameter.h"    // EDGE_ORIGIN_OFF
 
 typedef struct
 {
