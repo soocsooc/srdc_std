@@ -28,6 +28,13 @@ unsigned char switchGet(void) { return 1; }  // 到達不能の点滅ループ�
 bool switchPressed(void) { return false; }
 volatile bool g_mode_running = false;
 void ADJUST::menu(void) {}
+// 調整メニューの迷路表示(FAST::pathShow())は扱わない
+void ADJUST::mapDraw(const char * (*)(int, int)) {}
+
+// 走行ログ(log.cpp)は扱わない
+void logStart(int) {}
+void logStop(void) {}
+void logPrint(void) {}
 
 // SPIFFS の /map.txt の代わり(実機の mapWrite/mapCopy と同じ 16x16 バイトの形式)
 static unsigned char flash_map[16][16];
@@ -170,21 +177,45 @@ static void callBegin(const char * name, int arg)
 // ---- RUN の置き換え(区画境界・区画中心の幾何だけを再現する) ----
 RUN::RUN()
 {
-  search_speed = SEARCH_SPEED_INIT;
-  max_speed = MAX_SPEED_INIT;
-  slalom_speed = SLALOM_SPEED_INIT;
   // 最短走行の経路探索の重み(fast.cppのcostMake())に使う
-  search_accel = SEARCH_ACCEL_INIT;
   turn_accel = TURN_ACCEL_INIT;
   tread_width = TREAD_WIDTH_INIT;
   speed = 0;
+  aborted = false;
+  // 3つのセット(添字はt_run_set_id、設計メモ §12)。速さと加減速度だけを、Flash.cppと同じ初期値にする
+  const short sp[RUN_SET_NUM] = {SEARCH_SPEED_INIT, MAX_SPEED_INIT, MAX_SPEED_FASTER_INIT};
+  const float acc[RUN_SET_NUM] = {
+    SEARCH_ACCEL_INIT, SEARCH_ACCEL_FAST_INIT, SEARCH_ACCEL_FASTER_INIT};
+  const float st_acc[RUN_SET_NUM] = {FAST_ACCEL_INIT, FAST_ACCEL_INIT, FAST_ACCEL_FASTER_INIT};
+  const short sl_sp[RUN_SET_NUM] = {
+    SLALOM_SPEED_INIT, SLALOM_SPEED_FAST_INIT, SLALOM_SPEED_FASTER_INIT};
+  for (int i = 0; i < RUN_SET_NUM; i++) {
+    run_set[i].speed = sp[i];
+    run_set[i].accel = acc[i];
+    run_set[i].straight_accel = st_acc[i];
+    run_set[i].slalom_speed = sl_sp[i];
+  }
+  runSetSelect(RUN_SET_SEARCH);
 }
+// 実機のrunSetSelect()のうち、速さと加減速度だけを写す(スラロームの形は扱わない)
+void RUN::runSetSelect(t_run_set_id id, bool)
+{
+  const t_run_set & s = run_set[id];
+  search_speed = run_set[RUN_SET_SEARCH].speed;
+  max_speed = s.speed;
+  search_accel = s.accel;
+  fast_accel = s.straight_accel;
+  slalom_speed = s.slalom_speed;
+}
+// スイッチによる強制終了(設計メモ §8)は扱わない
+void RUN::abortArm(void) {}
+void RUN::abortClear(void) { aborted = false; }
 int RUN::stoppableSpeed(int len)
 {
   const float v_stop = sqrt(MIN_SPEED * MIN_SPEED + 2.0 * 1000.0 * search_accel * len);
   return (int)min((float)search_speed, v_stop);
 }
-void RUN::straight(int len, int, int, int finish_speed)
+void RUN::straight(int len, int, int, int finish_speed, float)
 {
   callBegin("straight", len);
   forward(len);
@@ -198,13 +229,13 @@ void RUN::accelerate(int len, int finish_speed)
   speed = finish_speed;
   sensorUpdate();
 }
-void RUN::oneStep(int len, int)
+void RUN::oneStep(int len, int, int)
 {
   callBegin("oneStep", len);
   forward(len);
   sensorUpdate();
 }
-void RUN::decelerate(int len, float)
+void RUN::decelerate(int len, float, bool)
 {
   callBegin("decelerate", len);
   forward(len);
@@ -212,7 +243,7 @@ void RUN::decelerate(int len, float)
   sensorUpdate();
 }
 // 前壁センサーによる早めの停止は再現せず、常に max_len 進む
-bool RUN::oneStepDynamic(int max_len, int, int, bool)
+bool RUN::oneStepDynamic(int max_len, int, int, bool, int, int, int)
 {
   callBegin("oneStepDynamic", max_len);
   th_reached = false;
@@ -353,7 +384,12 @@ static bool runMode(int mode, int best, int maze_index, Stat & st)
       why = "unreachable";
     else if (pose.goal_cells < 0)
       why = "goal not reached";
-    else if (!atCenter() || (pose.cx != 0) || (pose.cy != 0) || (pose.dir != north)) {
+    else if ((mode == 8) && (!atCenter() || !inGoal(pose.cx, pose.cy))) {
+      // モード8は往路のみ。ゴール区画の中心で止まっていればよい
+      snprintf(buf, sizeof buf, "not in goal: (%d,%d)%s", pose.cx, pose.cy, DIR_NAME[pose.dir]);
+      why = buf;
+    } else if (
+      (mode != 8) && (!atCenter() || (pose.cx != 0) || (pose.cy != 0) || (pose.dir != north))) {
       snprintf(buf, sizeof buf, "not home: (%d,%d)%s", pose.cx, pose.cy, DIR_NAME[pose.dir]);
       why = buf;
     } else if (
@@ -443,7 +479,7 @@ int main(int argc, char ** argv)
   g_sensor.sen_l.th_wall_slalom = TH_SEN_L_INIT;
 
   // 探索モードのあと、その地図で最短モードを走らせる(最短モードの帰りの探索で地図が変わるので毎回戻す)
-  const int search_modes[] = {2, 3}, fast_modes[] = {4, 5};
+  const int search_modes[] = {2, 3}, fast_modes[] = {4, 5, 8};
   std::map<int, Stat> stats;
   unsigned char searched_map[16][16];
   for (long i = 0; i < n; i++) {

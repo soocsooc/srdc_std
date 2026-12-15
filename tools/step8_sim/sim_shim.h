@@ -19,6 +19,7 @@
 #include "search.h"
 #include "flash.h"
 #include "web.h"
+#include "log.h"
 // clang-format on
 
 #endif  // SIM_SHIM_H_

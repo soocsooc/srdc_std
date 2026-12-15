@@ -16,6 +16,17 @@
 
 MapManager g_map;
 
+#define STEPS_UNREACHED 65535  // 歩数マップで到達できない区画の値
+
+static const signed char dir_dx[4] = {0, 1, 0, -1};  // north, east, south, west
+static const signed char dir_dy[4] = {1, 0, -1, 0};
+
+// 東西南北の向きを右回りにtimes回(90度ずつ)回した向き。timesが負なら左回り
+static inline t_global_direction dirRotate(t_global_direction dir, int times)
+{
+  return (t_global_direction)(((int)dir + times + 4) % 4);
+}
+
 // 迷路情報とスタート地点、ゴール地点を初期化
 MapManager::MapManager()
 {
@@ -80,16 +91,12 @@ char MapManager::wallDataGet(unsigned char x, unsigned char y, t_global_directio
   switch (l_global_dir) {
     case north:
       return wall[x][y].north;
-      break;
     case west:
       return wall[x][y].west;
-      break;
     case south:
       return wall[x][y].south;
-      break;
     case east:
       return wall[x][y].east;
-      break;
     case glob_dir_error:  // 向きが決まっていないときは何もしない
       break;
   }
@@ -139,82 +146,30 @@ void MapManager::axisUpdate(void)
 
 void MapManager::nextDir(t_local_direction l_local_dir)
 {
+  if (mypos.dir == glob_dir_error) return;  // 向きが決まっていないときは何もしない
   if (l_local_dir == right) {
-    switch (mypos.dir) {
-      case north:
-        mypos.dir = east;
-        break;
-      case east:
-        mypos.dir = south;
-        break;
-      case south:
-        mypos.dir = west;
-        break;
-      case west:
-        mypos.dir = north;
-        break;
-      case glob_dir_error:  // 向きが決まっていないときは何もしない
-        break;
-    }
+    mypos.dir = dirRotate(mypos.dir, 1);
   } else if (l_local_dir == left) {
-    switch (mypos.dir) {
-      case north:
-        mypos.dir = west;
-        break;
-      case east:
-        mypos.dir = north;
-        break;
-      case south:
-        mypos.dir = east;
-        break;
-      case west:
-        mypos.dir = south;
-        break;
-      case glob_dir_error:  // 向きが決まっていないときは何もしない
-        break;
-    }
+    mypos.dir = dirRotate(mypos.dir, -1);
   }
+}
+
+// (x,y)のdir側の壁を記録し、迷路の中なら隣の区画の同じ壁(向かい側)も記録する
+void MapManager::wallBothSet(unsigned char x, unsigned char y, t_global_direction dir, bool is_wall)
+{
+  const char data = is_wall ? WALL : NOWALL;
+  wallDataSet(x, y, dir, data);
+  int nx, ny;
+  if (neighborPos(x, y, dir, &nx, &ny)) wallDataSet(nx, ny, dirRotate(dir, 2), data);
 }
 
 // センサの壁判定を現在位置と隣接マスへ記録
 void MapManager::wallSet(bool IS_SEN_F, bool IS_SEN_R, bool IS_SEN_L)
 {
-  switch (mypos.dir) {
-    case north:
-      wall[mypos.x][mypos.y].north = IS_SEN_F ? WALL : NOWALL;
-      wall[mypos.x][mypos.y].east = IS_SEN_R ? WALL : NOWALL;
-      wall[mypos.x][mypos.y].west = IS_SEN_L ? WALL : NOWALL;
-      if (mypos.y < (maze_y - 1)) wall[mypos.x][mypos.y + 1].south = IS_SEN_F ? WALL : NOWALL;
-      if (mypos.x < (maze_x - 1)) wall[mypos.x + 1][mypos.y].west = IS_SEN_R ? WALL : NOWALL;
-      if (mypos.x > 0) wall[mypos.x - 1][mypos.y].east = IS_SEN_L ? WALL : NOWALL;
-      break;
-    case east:
-      wall[mypos.x][mypos.y].east = IS_SEN_F ? WALL : NOWALL;
-      wall[mypos.x][mypos.y].south = IS_SEN_R ? WALL : NOWALL;
-      wall[mypos.x][mypos.y].north = IS_SEN_L ? WALL : NOWALL;
-      if (mypos.x < (maze_x - 1)) wall[mypos.x + 1][mypos.y].west = IS_SEN_F ? WALL : NOWALL;
-      if (mypos.y > 0) wall[mypos.x][mypos.y - 1].north = IS_SEN_R ? WALL : NOWALL;
-      if (mypos.y < (maze_y - 1)) wall[mypos.x][mypos.y + 1].south = IS_SEN_L ? WALL : NOWALL;
-      break;
-    case south:
-      wall[mypos.x][mypos.y].south = IS_SEN_F ? WALL : NOWALL;
-      wall[mypos.x][mypos.y].west = IS_SEN_R ? WALL : NOWALL;
-      wall[mypos.x][mypos.y].east = IS_SEN_L ? WALL : NOWALL;
-      if (mypos.y > 0) wall[mypos.x][mypos.y - 1].north = IS_SEN_F ? WALL : NOWALL;
-      if (mypos.x > 0) wall[mypos.x - 1][mypos.y].east = IS_SEN_R ? WALL : NOWALL;
-      if (mypos.x < (maze_x - 1)) wall[mypos.x + 1][mypos.y].west = IS_SEN_L ? WALL : NOWALL;
-      break;
-    case west:
-      wall[mypos.x][mypos.y].west = IS_SEN_F ? WALL : NOWALL;
-      wall[mypos.x][mypos.y].north = IS_SEN_R ? WALL : NOWALL;
-      wall[mypos.x][mypos.y].south = IS_SEN_L ? WALL : NOWALL;
-      if (mypos.x > 0) wall[mypos.x - 1][mypos.y].east = IS_SEN_F ? WALL : NOWALL;
-      if (mypos.y < (maze_y - 1)) wall[mypos.x][mypos.y + 1].south = IS_SEN_R ? WALL : NOWALL;
-      if (mypos.y > 0) wall[mypos.x][mypos.y - 1].north = IS_SEN_L ? WALL : NOWALL;
-      break;
-    case glob_dir_error:  // 向きが決まっていないときは何もしない
-      break;
-  }
+  if (mypos.dir == glob_dir_error) return;  // 向きが決まっていないときは何もしない
+  wallBothSet(mypos.x, mypos.y, mypos.dir, IS_SEN_F);
+  wallBothSet(mypos.x, mypos.y, dirRotate(mypos.dir, 1), IS_SEN_R);
+  wallBothSet(mypos.x, mypos.y, dirRotate(mypos.dir, -1), IS_SEN_L);
 }
 
 // 最短歩数が同じ方向の優先度を比較して次の方向を選択
@@ -236,121 +191,35 @@ void MapManager::stepMapSet(
   }
 }
 
+// 東西南北の向き*p_global_dirへ進むには、今の向きからどちらへ回ればよいか
 t_local_direction MapManager::nextGdir(t_global_direction * p_global_dir)
 {
-  switch (*p_global_dir) {
-    case north:
-      switch (mypos.dir) {
-        case north:
-          return front;
-          break;
-        case east:
-          return left;
-          break;
-        case south:
-          return rear;
-          break;
-        case west:
-          return right;
-          break;
-        default:
-          return loca_dir_error;
-          break;
-      }
-      break;
-    case east:
-      switch (mypos.dir) {
-        case east:
-          return front;
-          break;
-        case south:
-          return left;
-          break;
-        case west:
-          return rear;
-          break;
-        case north:
-          return right;
-          break;
-        default:
-          return loca_dir_error;
-          break;
-      }
-      break;
-    case south:
-      switch (mypos.dir) {
-        case south:
-          return front;
-          break;
-        case west:
-          return left;
-          break;
-        case north:
-          return rear;
-          break;
-        case east:
-          return right;
-          break;
-        default:
-          return loca_dir_error;
-          break;
-      }
-      break;
-    case west:
-      switch (mypos.dir) {
-        case west:
-          return front;
-          break;
-        case north:
-          return left;
-          break;
-        case east:
-          return rear;
-          break;
-        case south:
-          return right;
-          break;
-        default:
-          return loca_dir_error;
-          break;
-      }
-      break;
-    default:
-      return loca_dir_error;
-      break;
-  }
+  if ((*p_global_dir == glob_dir_error) || (mypos.dir == glob_dir_error)) return loca_dir_error;
+  // 右回りに何回90度回るか(0〜3)に対応する向き
+  static const t_local_direction by_turns[4] = {front, right, rear, left};
+  return by_turns[((int)*p_global_dir - (int)mypos.dir + 4) % 4];
 }
 
 t_local_direction MapManager::nextDirGet(
   char x, char y, char x2, char y2, t_global_direction * p_global_dir)
 {
-  int little, priority;
-
   searchMapMake(x, y, x2, y2);
-  little = 65535;
-  priority = 0;
 
-  if ((wall[mypos.x][mypos.y].north != WALL) && (mypos.y < (maze_y - 1))) {
-    stepMapSet(mypos.x, mypos.y + 1, north, &little, p_global_dir, &priority);
-  }
-  if ((wall[mypos.x][mypos.y].east != WALL) && (mypos.x < (maze_x - 1))) {
-    stepMapSet(mypos.x + 1, mypos.y, east, &little, p_global_dir, &priority);
-  }
-  if ((wall[mypos.x][mypos.y].south != WALL) && (mypos.y > 0)) {
-    stepMapSet(mypos.x, mypos.y - 1, south, &little, p_global_dir, &priority);
-  }
-  if ((wall[mypos.x][mypos.y].west != WALL) && (mypos.x > 0)) {
-    stepMapSet(mypos.x - 1, mypos.y, west, &little, p_global_dir, &priority);
+  // 行ける隣の区画から、歩数が最小の方向を選ぶ。歩数が同じならpriorityGet()の大きい方。
+  // 同じ優先度なら先に調べた方向(北・東・南・西の順)を選ぶ
+  int little = STEPS_UNREACHED;
+  int priority = 0;
+  for (int d = 0; d < 4; d++) {
+    int nx, ny;
+    if (!neighborGet(mypos.x, mypos.y, d, &nx, &ny)) continue;
+    stepMapSet(nx, ny, (t_global_direction)d, &little, p_global_dir, &priority);
   }
 
-  if (steps_map[mypos.x][mypos.y] == 65535) {
+  if (steps_map[mypos.x][mypos.y] == STEPS_UNREACHED) {
     unreachableWait();
     return loca_dir_error;
-  } else {
-    return nextGdir(p_global_dir);
   }
-
-  return front;
+  return nextGdir(p_global_dir);
 }
 
 // 現在位置が(x,y)-(x2,y2)の長方形(対角2座標、順不同)に入っているか
@@ -397,12 +266,26 @@ void MapManager::goalValidate(void)
   }
 }
 
+// (x,y)からdir側の隣の区画が迷路の中にあればtrue。隣の区画の座標を*nx,*nyに返す
+bool MapManager::neighborPos(int x, int y, int dir, int * nx, int * ny)
+{
+  *nx = x + dir_dx[dir];
+  *ny = y + dir_dy[dir];
+  return (*nx >= 0) && (*nx < maze_x) && (*ny >= 0) && (*ny < maze_y);
+}
+
+// neighborPos()に加えて、その間に壁がない(WALLでない)ならtrue
+bool MapManager::neighborGet(int x, int y, int dir, int * nx, int * ny)
+{
+  return neighborPos(x, y, dir, nx, ny) && (wallDataGet(x, y, (t_global_direction)dir) != WALL);
+}
+
 // 歩数マップを未到達で埋め、目標の長方形内の全区画を0にする(複数区画ゴール、設計メモ §9)
 void MapManager::stepMapInit(int x, int y, int x2, int y2)
 {
   for (int i = 0; i < maze_x; i++) {
     for (int j = 0; j < maze_y; j++) {
-      steps_map[i][j] = 65535;
+      steps_map[i][j] = STEPS_UNREACHED;
     }
   }
   for (int i = max(min(x, x2), 0); i <= min(max(x, x2), maze_x - 1); i++) {
@@ -412,6 +295,7 @@ void MapManager::stepMapInit(int x, int y, int x2, int y2)
   }
 }
 
+// 目標の長方形を0とし、壁がない(WALLでない)辺を通って歩数マップを広げる
 void MapManager::searchMapMake(int x, int y, int x2, int y2)
 {
   bool change_flag;
@@ -422,30 +306,16 @@ void MapManager::searchMapMake(int x, int y, int x2, int y2)
     change_flag = false;
     for (int i = 0; i < maze_x; i++) {
       for (int j = 0; j < maze_y; j++) {
-        if (steps_map[i][j] == 65535) continue;
-        if (
-          (j < (maze_y - 1)) && (wall[i][j].north != WALL) && (steps_map[i][j + 1] == 65535)) {
-          steps_map[i][j + 1] = steps_map[i][j] + 1;
-          change_flag = true;
-        }
-
-        if ((i < (maze_x - 1)) && (wall[i][j].east != WALL) && (steps_map[i + 1][j] == 65535)) {
-          steps_map[i + 1][j] = steps_map[i][j] + 1;
-          change_flag = true;
-        }
-
-        if ((j > 0) && (wall[i][j].south != WALL) && (steps_map[i][j - 1] == 65535)) {
-          steps_map[i][j - 1] = steps_map[i][j] + 1;
-          change_flag = true;
-        }
-
-        if ((i > 0) && (wall[i][j].west != WALL) && (steps_map[i - 1][j] == 65535)) {
-          steps_map[i - 1][j] = steps_map[i][j] + 1;
+        if (steps_map[i][j] == STEPS_UNREACHED) continue;
+        for (int d = 0; d < 4; d++) {
+          int ni, nj;
+          if (!neighborGet(i, j, d, &ni, &nj) || (steps_map[ni][nj] != STEPS_UNREACHED)) continue;
+          steps_map[ni][nj] = steps_map[i][j] + 1;
           change_flag = true;
         }
       }
     }
-  } while (change_flag == true);
+  } while (change_flag);
 
   goal_equalized = false;
   if (goal_arrived) goalStepsEqualize(x, y, x2, y2);
@@ -463,7 +333,7 @@ bool MapManager::inGoalArea(int cx, int cy)
 void MapManager::goalStepsEqualize(int x, int y, int x2, int y2)
 {
   const unsigned short s = steps_map[goal_arrive_x][goal_arrive_y];
-  if (s == 65535) return;
+  if (s == STEPS_UNREACHED) return;
 
   stepMapInit(x, y, x2, y2);
   for (int i = 0; i < maze_x; i++) {
@@ -473,23 +343,15 @@ void MapManager::goalStepsEqualize(int x, int y, int x2, int y2)
   }
 
   // 隣の区画の歩数がこの区画の歩数+1より大きければ、+1の値にする。ゴール区画は変えない
-  static const signed char dx[4] = {0, 1, 0, -1};  // north, east, south, west
-  static const signed char dy[4] = {1, 0, -1, 0};
-  auto neighbor = [&](int i, int j, int d, int * ni, int * nj) {
-    *ni = i + dx[d];
-    *nj = j + dy[d];
-    return (*ni >= 0) && (*ni < maze_x) && (*nj >= 0) && (*nj < maze_y) &&
-           (wallDataGet(i, j, (t_global_direction)d) != WALL);
-  };
   bool change_flag;
   do {
     change_flag = false;
     for (int i = 0; i < maze_x; i++) {
       for (int j = 0; j < maze_y; j++) {
-        if (steps_map[i][j] == 65535) continue;
+        if (steps_map[i][j] == STEPS_UNREACHED) continue;
         for (int d = 0; d < 4; d++) {
           int ni, nj;
-          if (!neighbor(i, j, d, &ni, &nj) || inGoalArea(ni, nj)) continue;
+          if (!neighborGet(i, j, d, &ni, &nj) || inGoalArea(ni, nj)) continue;
           if (steps_map[ni][nj] > steps_map[i][j] + 1) {
             steps_map[ni][nj] = steps_map[i][j] + 1;
             change_flag = true;
@@ -497,7 +359,7 @@ void MapManager::goalStepsEqualize(int x, int y, int x2, int y2)
         }
       }
     }
-  } while (change_flag == true);
+  } while (change_flag);
 
   // 出口(ゴールの外の歩数がsより小さい区画へ出られるゴール区画)を0とし、ゴール区画の中だけで広げる
   for (int i = 0; i < maze_x; i++) {
@@ -506,7 +368,7 @@ void MapManager::goalStepsEqualize(int x, int y, int x2, int y2)
       if (!inGoalArea(i, j)) continue;
       for (int d = 0; d < 4; d++) {
         int ni, nj;
-        if (neighbor(i, j, d, &ni, &nj) && !inGoalArea(ni, nj) && (steps_map[ni][nj] < s)) {
+        if (neighborGet(i, j, d, &ni, &nj) && !inGoalArea(ni, nj) && (steps_map[ni][nj] < s)) {
           goal_exit_dist[i][j] = 0;
         }
       }
@@ -519,7 +381,7 @@ void MapManager::goalStepsEqualize(int x, int y, int x2, int y2)
         if (goal_exit_dist[i][j] >= 254) continue;
         for (int d = 0; d < 4; d++) {
           int ni, nj;
-          if (!neighbor(i, j, d, &ni, &nj) || !inGoalArea(ni, nj)) continue;
+          if (!neighborGet(i, j, d, &ni, &nj) || !inGoalArea(ni, nj)) continue;
           if (goal_exit_dist[ni][nj] > goal_exit_dist[i][j] + 1) {
             goal_exit_dist[ni][nj] = goal_exit_dist[i][j] + 1;
             change_flag = true;
@@ -527,7 +389,7 @@ void MapManager::goalStepsEqualize(int x, int y, int x2, int y2)
         }
       }
     }
-  } while (change_flag == true);
+  } while (change_flag);
   goal_equalized = true;
 }
 
@@ -541,13 +403,11 @@ int MapManager::priorityGet(unsigned char x, unsigned char y, t_global_direction
     return 1000 - goal_exit_dist[x][y];
   }
 
-  priority = 0;
-
+  // 直進は2、左右は1、後ろは0
+  const bool is_rear = (mypos.dir != glob_dir_error) && (dir == dirRotate(mypos.dir, 2));
   if (mypos.dir == dir) {
     priority = 2;
-  } else if (
-    ((mypos.dir == north) && (dir == south)) || ((mypos.dir == east) && (dir == west)) ||
-    ((mypos.dir == south) && (dir == north)) || ((mypos.dir == west) && (dir == east))) {
+  } else if (is_rear) {
     priority = 0;
   } else {
     priority = 1;
@@ -583,14 +443,14 @@ void MapManager::unreachableWait(void)
 #define PATH_NODE_MAX (MAZESIZE_MAX * MAZESIZE_MAX * 4)
 #define PATH_NO_PREV 0xFFFF
 
-static const signed char dir_dx[4] = {0, 1, 0, -1};  // north, east, south, west
-static const signed char dir_dy[4] = {1, 0, -1, 0};
-
 static uint32_t path_dist[PATH_NODE_MAX];  // 始点からの時間[us]
 static uint16_t path_prev[PATH_NODE_MAX];  // 直前の状態。始点はPATH_NO_PREV
 static bool path_done[PATH_NODE_MAX];      // 時間が確定したか
 
 static inline int pathNode(int x, int y, int dir) { return (x * MAZESIZE_MAX + y) * 4 + dir; }
+static inline int pathNodeX(int node) { return (node / 4) / MAZESIZE_MAX; }
+static inline int pathNodeY(int node) { return (node / 4) % MAZESIZE_MAX; }
+static inline int pathNodeDir(int node) { return node % 4; }
 
 bool MapManager::fastPathMake(
   short x, short y, short x2, short y2, const t_path_cost & cost, uint32_t * total_us)
@@ -642,7 +502,7 @@ bool MapManager::fastPathMake(
     if ((u < 0) || (du >= best)) break;  // 残りの状態からは今の最良より速くならない
     path_done[u] = true;
 
-    const int ux = (u / 4) / MAZESIZE_MAX, uy = (u / 4) % MAZESIZE_MAX, h = u % 4;
+    const int ux = pathNodeX(u), uy = pathNodeY(u), h = pathNodeDir(u);
     if (inGoal(ux, uy)) {  // 入った直後にゴール。止まるだけ
       if (du + cost.goal[0] < best) {
         best = du + cost.goal[0];
@@ -688,13 +548,13 @@ bool MapManager::fastPathMake(
 
   // 終点から始点へたどり、区画ごとの方向を逆順に積む
   int len = 0;
-  const int bh = best_node % 4;
+  const int bh = pathNodeDir(best_node);
   for (int i = 0; i < best_k; i++) fast_path[len++] = bh;  // 最後の直進
   int v = best_node;
   while (path_prev[v] != PATH_NO_PREV) {
     const int u = path_prev[v];
-    const int ux = (u / 4) / MAZESIZE_MAX, uy = (u / 4) % MAZESIZE_MAX, h = u % 4;
-    const int vx = (v / 4) / MAZESIZE_MAX, vy = (v / 4) % MAZESIZE_MAX, nh = v % 4;
+    const int ux = pathNodeX(u), uy = pathNodeY(u), h = pathNodeDir(u);
+    const int vx = pathNodeX(v), vy = pathNodeY(v), nh = pathNodeDir(v);
     // 旋回した区画(vの1つ手前)までの直進区画数
     const int ex = vx - dir_dx[nh], ey = vy - dir_dy[nh];
     const int k = abs(ex - ux) + abs(ey - uy);
@@ -703,7 +563,7 @@ bool MapManager::fastPathMake(
     for (int i = 0; i < k; i++) fast_path[len++] = h;
     v = u;
   }
-  fast_path[len++] = v % 4;  // 走行開始時の向き
+  fast_path[len++] = pathNodeDir(v);  // 走行開始時の向き
   for (int i = 0, j = len - 1; i < j; i++, j--) {
     const unsigned char tmp = fast_path[i];
     fast_path[i] = fast_path[j];
