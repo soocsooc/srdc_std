@@ -75,13 +75,21 @@ static void costMake(bool slalom, short v_max_mm, t_path_cost * c)
   c->rotate[2] = (uint32_t)rotTime(2);
 }
 
+// 走行パラメータから重みを作り、現在位置からの経路を作る。到達できなければfalse
+static bool fastPathBuild(
+  bool slalom, short v_max, short gx, short gy, short gx2, short gy2, t_path_cost * cost,
+  uint32_t * total_us)
+{
+  costMake(slalom, v_max, cost);
+  return g_map.fastPathMake(gx, gy, gx2, gy2, *cost, total_us);
+}
+
 // 経路を作ってSerialへ出す。ゴールへ行けなければ点滅で知らせてfalse(設計メモ §8・§11)
 static bool fastPathPrepare(bool slalom, short v_max, short gx, short gy, short gx2, short gy2)
 {
   t_path_cost cost;
   uint32_t total_us;
-  costMake(slalom, v_max, &cost);
-  if (!g_map.fastPathMake(gx, gy, gx2, gy2, cost, &total_us)) {
+  if (!fastPathBuild(slalom, v_max, gx, gy, gx2, gy2, &cost, &total_us)) {
     Serial.printf("fast path: goal unreachable\r\n");
     g_map.unreachableWait();
     return false;
@@ -128,9 +136,9 @@ bool FAST::pathShow(int mode)
   g_map.positionInit();
   t_path_cost cost;
   uint32_t total_us;
-  costMake(slalom, v_max, &cost);
-  if (!g_map.fastPathMake(
-        g_map.goal_mx, g_map.goal_my, g_map.goal_mx2, g_map.goal_my2, cost, &total_us)) {
+  if (!fastPathBuild(
+        slalom, v_max, g_map.goal_mx, g_map.goal_my, g_map.goal_mx2, g_map.goal_my2, &cost,
+        &total_us)) {
     Serial.printf("mode %d: goal unreachable\r\n", mode);
     return true;
   }
@@ -153,66 +161,56 @@ bool FAST::pathShow(int mode)
   return true;
 }
 
+// 向きをglob_dirへ更新し、その向きの隣の区画へ入ったとして現在位置を進める
+static void cellEnter(t_global_direction glob_dir)
+{
+  g_map.mypos.dir = glob_dir;
+  g_map.axisUpdate();
+}
+
+// 経路の最初の方向へ向きを合わせる(停止状態のためrotate()を使う)。経路の列が尽きたらfalse
+// (通常は起きない)。motorDisable()はfastPathNext()の中で実行済み(設計メモ §8)
+static bool fastStartFace(t_global_direction * glob_nextdir)
+{
+  return g_search.faceDir(g_map.fastPathNext(glob_nextdir));
+}
+
 // 既知の迷路情報から走行時間が最小の経路(ダイクストラ法)を作り、直進区間をまとめて走る。最短のセットを使う
 void FAST::run(short gx, short gy, short gx2, short gy2)
 {
   g_run.runSetSelect(RUN_SET_FAST);
   t_global_direction glob_nextdir;
   int straight_count = 0;
-  int turn_speed = g_run.stoppableSpeed(HALF_SECTION);  // 旋回・ゴール前後の速度
+  const int turn_speed = g_run.stoppableSpeed(HALF_SECTION);  // 旋回・ゴール前後の速度
+
+  // ためた直進区間をまとめて走る
+  auto straightFlush = [&]() {
+    if (straight_count <= 0) return;
+    g_run.straight(
+      straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed, g_run.fast_accel);
+    straight_count = 0;
+  };
 
   if (!fastPathPrepare(false, g_run.max_speed, gx, gy, gx2, gy2)) return;
-
-  // 次の方向へ向きを合わせる
-  switch (g_map.fastPathNext(&glob_nextdir)) {
-    case right:
-      g_run.rotate(right, 1);
-      break;
-    case left:
-      g_run.rotate(left, 1);
-      break;
-    case rear:
-      g_run.rotate(right, 2);
-      break;
-    case loca_dir_error:
-      // 経路の列が尽きた(通常は起きない)。motorDisable()はfastPathNext()の中で実行済み(設計メモ §8)
-      return;
-    default:
-      break;
-  }
+  if (!fastStartFace(&glob_nextdir)) return;
 
   g_run.startAccelerate(HALF_SECTION, turn_speed);
-  straight_count = 0;
-  g_map.mypos.dir = glob_nextdir;
-  g_map.axisUpdate();
+  cellEnter(glob_nextdir);
 
   // 曲がり角までの区間をまとめて走行する
   while (!g_map.posIn(gx, gy, gx2, gy2)) {
     if (g_run.aborted) return;  // スイッチで強制終了した(設計メモ §8)
-    switch (g_map.fastPathNext(&glob_nextdir)) {
+    const t_local_direction dir = g_map.fastPathNext(&glob_nextdir);
+    switch (dir) {
       case front:
         straight_count++;
         break;
       case right:
-        if (straight_count > 0) {
-          g_run.straight(
-            straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed, g_run.fast_accel);
-          straight_count = 0;
-        }
-        ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
-        g_run.decelerate(HALF_SECTION, turn_speed, true);
-        g_run.rotate(right, 1);
-        g_run.accelerate(HALF_SECTION, turn_speed);
-        break;
       case left:
-        if (straight_count > 0) {
-          g_run.straight(
-            straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed, g_run.fast_accel);
-          straight_count = 0;
-        }
+        straightFlush();
         ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
         g_run.decelerate(HALF_SECTION, turn_speed, true);
-        g_run.rotate(left, 1);
+        g_run.rotate(dir, 1);
         g_run.accelerate(HALF_SECTION, turn_speed);
         break;
       case loca_dir_error:
@@ -221,13 +219,9 @@ void FAST::run(short gx, short gy, short gx2, short gy2)
       default:
         break;
     }
-    g_map.mypos.dir = glob_nextdir;
-    g_map.axisUpdate();
+    cellEnter(glob_nextdir);
   }
-  if (straight_count > 0) {
-    g_run.straight(
-      straight_count * SECTION, turn_speed, g_run.max_speed, turn_speed, g_run.fast_accel);
-  }
+  straightFlush();
   // 復路の探索が最初の向きを未知の壁で決めないよう、入ったゴール区画の壁を記録する(設計メモ §11)
   g_map.wallSet(g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
   ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
@@ -256,29 +250,18 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
   int straight_count = 0;
   const int stop_speed = g_run.stoppableSpeed(HALF_SECTION);  // ゴール・Uターン前の速度
 
-  if (!fastPathPrepare(true, v_max, gx, gy, gx2, gy2)) return;
+  // ためた直進区間を、終速finish_speedでまとめて走る
+  auto straightFlush = [&](int finish_speed) {
+    if (straight_count <= 0) return;
+    g_run.straight(straight_count * SECTION, g_run.speed, v_max, finish_speed, g_run.fast_accel);
+    straight_count = 0;
+  };
 
-  // 次の方向へ向きを合わせる(停止状態のためrotate()を使う)
-  switch (g_map.fastPathNext(&glob_nextdir)) {
-    case right:
-      g_run.rotate(right, 1);
-      break;
-    case left:
-      g_run.rotate(left, 1);
-      break;
-    case rear:
-      g_run.rotate(right, 2);
-      break;
-    case loca_dir_error:
-      // 経路の列が尽きた(通常は起きない)。motorDisable()はfastPathNext()の中で実行済み(設計メモ §8)
-      return;
-    default:
-      break;
-  }
+  if (!fastPathPrepare(true, v_max, gx, gy, gx2, gy2)) return;
+  if (!fastStartFace(&glob_nextdir)) return;
 
   g_run.startAccelerate(HALF_SECTION, g_run.slalom_speed);
-  g_map.mypos.dir = glob_nextdir;
-  g_map.axisUpdate();
+  cellEnter(glob_nextdir);
 
   // 曲がり角までの区間をまとめて走行する
   while (!g_map.posIn(gx, gy, gx2, gy2)) {
@@ -289,35 +272,24 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
         straight_count++;
         break;
       case right:
-      case left:
-        if (straight_count > 0) {
-          g_run.straight(
-            straight_count * SECTION, g_run.speed, v_max, g_run.slalom_speed, g_run.fast_accel);
-          straight_count = 0;
-        }
+      case left: {
+        straightFlush(g_run.slalom_speed);
         // 側壁はゴール区画の記録と同じth_wall_slalomで判定する
-        ledWallShow(
-          g_sensor.sen_l.value > g_sensor.sen_l.th_wall_slalom, g_sensor.sen_f.is_wall,
-          g_sensor.sen_r.value > g_sensor.sen_r.th_wall_slalom);
-        // 直進もスラロームも距離だけで区画をつなぐので、前壁が見えていてしきい値に届いていなければ
-        // しきい値まで進んで位置を合わせてから曲がる(モード3と同じ、設計メモ §4・§11)
-        if (g_sensor.sen_f.is_wall && (g_sensor.sen_f.value <= g_sensor.th_approach_slalom)) {
-          g_run.oneStepDynamic(
-            0, (int)g_run.speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN);
-        }
+        bool wall_r, wall_l;
+        g_search.slalomSideWallGet(&wall_r, &wall_l);
+        ledWallShow(wall_l, g_sensor.sen_f.is_wall, wall_r);
+        // 直進もスラロームも距離だけで区画をつなぐので、前壁の手前で位置を合わせてから曲がる
+        // (モード3と同じ、設計メモ §4・§11)
+        g_search.slalomFrontAlign();
         g_run.slalomCell(dir);
         break;
+      }
       case rear:
         // 既知の壁だけの経路では通常は起きない(設計メモ §11)
-        if (straight_count > 0) {
-          g_run.straight(
-            straight_count * SECTION, g_run.speed, v_max, stop_speed, g_run.fast_accel);
-          straight_count = 0;
-        }
+        straightFlush(stop_speed);
         ledWallShow(g_sensor.sen_l.is_wall, g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall);
         g_run.decelerate(HALF_SECTION, g_run.speed, true);
-        g_search.turnBack(
-          g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
+        g_search.turnBack(g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
         g_run.accelerate(HALF_SECTION, g_run.slalom_speed);
         break;
       case loca_dir_error:
@@ -326,16 +298,12 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
       default:
         break;
     }
-    g_map.mypos.dir = glob_nextdir;
-    g_map.axisUpdate();
+    cellEnter(glob_nextdir);
   }
-  if (straight_count > 0) {
-    g_run.straight(
-      straight_count * SECTION, g_run.speed, v_max, stop_speed, g_run.fast_accel);
-  }
+  straightFlush(stop_speed);
   // ゴール区画の壁を記録する(run()と同じ、設計メモ §11)。側壁は復路のモード3と同じth_wall_slalomで判定
-  const bool goal_wall_r = g_sensor.sen_r.value > g_sensor.sen_r.th_wall_slalom;
-  const bool goal_wall_l = g_sensor.sen_l.value > g_sensor.sen_l.th_wall_slalom;
+  bool goal_wall_r, goal_wall_l;
+  g_search.slalomSideWallGet(&goal_wall_r, &goal_wall_l);
   g_map.wallSet(g_sensor.sen_f.is_wall, goal_wall_r, goal_wall_l);
   ledWallShow(goal_wall_l, g_sensor.sen_f.is_wall, goal_wall_r);
   g_run.decelerate(HALF_SECTION, g_run.speed, true);

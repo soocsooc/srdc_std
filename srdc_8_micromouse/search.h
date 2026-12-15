@@ -28,6 +28,14 @@ public:
   // モード1・2の直進。前半で前壁の見落としに気付いたら区画中心で止まってtrueを返す(設計メモ §15)。
   // th_secondが0なら後半は距離だけで、0より大きければ前センサの値がth_secondを超えた所で区画境界とみなす
   bool straightGuarded(int speed, int th_second = 0);
+  // 区画中心で止まった状態から、dirの向きへrotate()で回る(frontなら回らない)。
+  // dirがloca_dir_errorなら何もせずfalse
+  bool faceDir(t_local_direction dir);
+  // 側方壁をモード3用のth_wall_slalomで判定する(設計メモ §5)
+  void slalomSideWallGet(bool * wall_r, bool * wall_l);
+  // スラロームの前に、前壁が見えていてth_approach_slalomに届いていなければ、しきい値まで進んで
+  // 位置を合わせる(設計メモ §4・§11)
+  void slalomFrontAlign(void);
 };
 
 extern SEARCH g_search;

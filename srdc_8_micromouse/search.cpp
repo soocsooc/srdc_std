@@ -16,6 +16,16 @@
 
 SEARCH g_search;
 
+// 区画境界から区画中心で止まり、dirへtimes回(90度ずつ)回って、次の区画境界まで進む(モード1)
+static void lefthandTurn(t_local_direction dir, int times)
+{
+  g_run.decelerate(HALF_SECTION, g_run.search_speed, true);
+  g_run.rotate(dir, times);
+  for (int i = 0; i < times; i++) g_map.nextDir(dir);
+  g_run.accelerate(HALF_SECTION, g_run.search_speed);
+  g_map.axisUpdate();
+}
+
 // 左手法で走行しながら通った区画の壁情報をg_mapに記録する。ゴール区画到達かスイッチ押下で終了。
 // myposは呼び出し前にg_map.positionInit()で初期化しておくこと
 void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
@@ -39,14 +49,9 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
       break;
     }
 
-    if (wall_l == false) {
-      // 左が開いている → 左折して1区画進む
-      g_run.decelerate(HALF_SECTION, g_run.search_speed, true);
-      g_run.rotate(left, 1);
-      g_map.nextDir(left);
-      g_run.accelerate(HALF_SECTION, g_run.search_speed);
-      g_map.axisUpdate();
-    } else if (wall_f == false) {
+    if (!wall_l) {
+      lefthandTurn(left, 1);  // 左が開いている → 左折して1区画進む
+    } else if (!wall_f) {
       // 前が開いている → 直進して1区画進む。前壁を見落としていたら区画中心で止まり、
       // 右か後ろへ向きを変える(設計メモ §15)
       if (!straightGuarded(g_run.search_speed)) {
@@ -55,7 +60,7 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
       }
       g_map.wallSet(true, wall_r, wall_l);
       ledWallShow(wall_l, true, wall_r);
-      if (wall_r == false) {
+      if (!wall_r) {
         g_run.rotate(right, 1);
         g_map.nextDir(right);
       } else {
@@ -65,21 +70,10 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
       }
       g_run.accelerate(HALF_SECTION, g_run.search_speed);
       g_map.axisUpdate();
-    } else if (wall_r == false) {
-      // 右が開いている → 右折して1区画進む
-      g_run.decelerate(HALF_SECTION, g_run.search_speed, true);
-      g_run.rotate(right, 1);
-      g_map.nextDir(right);
-      g_run.accelerate(HALF_SECTION, g_run.search_speed);
-      g_map.axisUpdate();
+    } else if (!wall_r) {
+      lefthandTurn(right, 1);  // 右が開いている → 右折して1区画進む
     } else {
-      // 行き止まり → その場で180度旋回し、来た区画へ戻る
-      g_run.decelerate(HALF_SECTION, g_run.search_speed, true);
-      g_run.rotate(right, 2);
-      g_map.nextDir(right);
-      g_map.nextDir(right);
-      g_run.accelerate(HALF_SECTION, g_run.search_speed);
-      g_map.axisUpdate();
+      lefthandTurn(right, 2);  // 行き止まり → その場で180度旋回し、来た区画へ戻る
     }
   }
 
