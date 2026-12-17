@@ -85,15 +85,21 @@
 
 // 走行中に前壁が近づいたと判断する前センサの閾値(設計メモ §4)
 // モード2用とモード3用。速度が違うため別の値にしてある
-// 調整モード10で測ると、壁ありの値にFRONT_APPROACH_PCT/FRONT_APPROACH_SLALOM_PCTを掛けた値で上書きされる。
-// 下の値は実機で合わせた値で、調整モード8のログ(400mm/s、区画境界の通過時に約449)では区画境界の約17mm・3mm手前に当たる。
-// 調整モード10の比率(SEN_F_WALL_INITの421の70%・75%、295・316)より遅く超える
+// 調整モード10で測ると、壁ありの値にFRONT_APPROACH_PML/FRONT_APPROACH_SLALOM_PMLを掛けた値で上書きされる。
+// 下の値は実機で合わせた値で、調整モード8のログ(400mm/s、区画境界の通過時に約449)では区画境界の約17mm・3mm手前に当たる
 #define TH_SEN_F_APPROACH_INIT 352
 #define TH_SEN_F_APPROACH_SLALOM_INIT 430
-// 調整モード10で、区画境界での壁ありの値に掛けて到達しきい値にする比率[%](設計メモ §7)。
-// 実機で曲がり角の位置を見て合わせた値。区画境界付近では値が1mmあたり約5変わる
-#define FRONT_APPROACH_PCT 70
-#define FRONT_APPROACH_SLALOM_PCT 75
+
+// 調整モード10で、区画境界での前壁ありの値(sen_f_wall)に掛けて前センサのしきい値を作る比率[‰](設計メモ §7)。
+// どれも実機で合わせた値(sen_f_wallが421のときの到達しきい値352・430、front_stop_th 750、slalom_front_thの探索465・
+// 最短368)を、sen_f_wallとの比にしたもの。センサの感度が変わっても値は比例して変わるとみなす。
+// front_stop_thとslalom_front_thは、0(使わない)にしてあれば0のままにする
+#define FRONT_APPROACH_PML 836             // th_sen_f_approach(モード2)
+#define FRONT_APPROACH_SLALOM_PML 1021     // th_sen_f_approach_slalom(モード3の1区画の直進)
+#define FRONT_STOP_TH_PML 1781             // front_stop_th
+#define SLALOM_FRONT_TH_PML 1105           // slalom_front_th(探索)
+#define SLALOM_FRONT_TH_FAST_PML 874       // slalom_front_th_fast(最短)
+#define SLALOM_FRONT_TH_FASTER_PML SLALOM_FRONT_TH_FAST_PML  // slalom_front_th_faster(最速)
 
 // モード3の横壁の閾値(th_sen_r/l_slalom)の初期値はTH_SEN_R/L_INITと同じ(設計メモ §5)
 
