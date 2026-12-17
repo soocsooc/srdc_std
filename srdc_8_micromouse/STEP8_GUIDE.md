@@ -378,7 +378,7 @@ Web サーバをビルドに入れるのは、`USE_WEB` が 1 のときだけで
   - `FRONT Approach Threshold`／`FRONT Approach Threshold(Slalom)`：モード 2・3 の到達しきい値（前センサの値と比べる）
   - `SIDE Threshold(Slalom)`：モード 3 の側壁しきい値
   - `Run Parameter Set`：走行パラメータのセット（§9）。行が項目（`Speed`・`Accel`・`Straight accel`・スラロームの 7 項目）、列が `Search`（探索）・`Fast`（最短）・`Faster`（最速）です。最後の行はセットごとに計算した `Slalom offset`（表示のみ）です
-  - `Common Run Parameter`：セットに分けない値。`Turn accel`・`Adjust set`（調整モードで使うセット）と、U ターンの `Uturn back len`・`Wall return len`・`Uturn speed`、壁切れ補正の `Edge pos(R / L)`（[設計メモ §17](DESIGN_NOTES.md)）、走り出しの壁制御の `Accel wall hold`（[設計メモ §18](DESIGN_NOTES.md)）、前壁で止める距離の `Front stop(th / remain)`（[設計メモ §19](DESIGN_NOTES.md)）
+  - `Common Run Parameter`：セットに分けない値。`Turn accel`・`Adjust set`（調整モードで使うセット）と、U ターンの `Uturn back len`・`Wall return len`・`Uturn speed`、壁切れ補正の `Edge pos(R / L)`（[設計メモ §17](DESIGN_NOTES.md)）、走り出しの壁制御の `Accel wall hold`（[設計メモ §18](DESIGN_NOTES.md)）、前壁で止める距離の `Front stop(th / remain)`（[設計メモ §19](DESIGN_NOTES.md)）、`stop()` の待ち時間の `Stop wait`
   - `GOAL Parameter`：迷路の大きさ（`MAZE SIZE`）とゴールの対角 2 座標（`AXIS`／`AXIS2`）。迷路の大きさを変えて保存すると迷路情報を消去します
 - 迷路図（`Maze Map`）、走行モード・調整モードの一覧、各パラメータの効果の目安も表示します
 - センサ値の表示には、リクエストごとに直近 5 個のメディアンを使います。Wi-Fi の影響で残る大きめの外れ値を表示から除くためで、制御に使う値は変えていません
