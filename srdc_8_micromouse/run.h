@@ -45,6 +45,8 @@ typedef struct
   float slalom_tread_width;
   short slalom_entry_extra;
   short slalom_exit_extra;
+  short slalom_settle_len;
+  short slalom_front_th;
   float slalom_offset;  // 張り出し[mm](runSetSelect()で計算)
 } t_run_set;
 
@@ -61,7 +63,7 @@ public:
   // 3つのセット(添字はt_run_set_id)と、調整モードで使うセット
   t_run_set run_set[RUN_SET_NUM];
   short adjust_set;
-  // 以下のsearch_accel〜slalom_exit_extraは、今選んでいるセットの値(runSetSelect()で写す)。
+  // 以下のsearch_accel〜slalom_front_thは、今選んでいるセットの値(runSetSelect()で写す)。
   // search_speedだけはどのセットでも探索の値(最短の曲がり角の速度とrotate()の上限に使う)
   float search_accel;
   short search_speed;
@@ -98,6 +100,10 @@ public:
   short slalom_entry_extra;
   // slalomCell()の旋回後の直進(HALF_SECTION − slalom_offset)に足す距離[mm]。出口が手前に偏るとき正にする(設計メモ §3)
   short slalom_exit_extra;
+  // スラロームの前の直進で、減速を区画境界のこの距離[mm]手前で終える(straightToSlalom()、設計メモ §3)
+  short slalom_settle_len;
+  // スラロームの前に前壁で位置を合わせる前センサのしきい値(ベース値、slalomFrontAlign()、設計メモ §4・§11)
+  short slalom_front_th;
   float pulse;
   // スイッチによる強制終了(設計メモ §8)。abortArm()の後、制御割り込みがスイッチを見て、押されたら
   // パルスを止めてabortedをtrueにする。以後の走行関数は動かずにすぐ戻る。abortClear()で元に戻す
@@ -112,6 +118,8 @@ public:
   void counterClear(void);
   // accは加減速の加速度[m/s^2]。0ならsearch_accel
   void straight(int len, int init_speed, int max_sp, int finish_speed, float acc = 0.0f);
+  // スラロームの前の直進。終わりの速度はslalom_speedで、減速をslalom_settle_lenだけ手前で終える(設計メモ §3)
+  void straightToSlalom(int len, int max_sp, float acc = 0.0f);
   void accelerate(int len, int finish_speed);
   // edge_originは、カウンタが0の位置が区画境界から何mmか。渡すと壁切れ補正をする(設計メモ §17)
   void oneStep(int len, int init_speed, int edge_origin = EDGE_ORIGIN_OFF);

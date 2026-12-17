@@ -18,13 +18,13 @@ ADJUST g_adjust;
 
 // スラロームの間の直進。終わりの速度はslalom_speed。最高速度と加速度は、探索のセットではsearch_speedと
 // search_accel、最短・最速のセットでは最短走行と同じmax_speedとfast_accel(設計メモ §12)。
-// 最高速度がslalom_speedより遅ければ、straight()がslalom_speedまで上げる
+// 最高速度がslalom_speedより遅ければ、straight()がslalom_speedまで上げる。減速はslalom_settle_len手前で終える
 static void slalomStraight(int len)
 {
   const bool search = (g_run.adjust_set == RUN_SET_SEARCH);
   const int v_max = search ? g_run.search_speed : g_run.max_speed;
   const float acc = search ? 0.0f : g_run.fast_accel;
-  g_run.straight(len, g_run.speed, v_max, g_run.slalom_speed, acc);
+  g_run.straightToSlalom(len, v_max, acc);
 }
 
 // センサ値と電池電圧をシリアルモニタに表示
@@ -275,7 +275,8 @@ void ADJUST::mapDraw(const char * (*cell)(int x, int y))
 //   3. 横の壁を戻し、左の壁に寄せる → 右センサが遠い壁を見たときの値
 //   4. 右の壁に寄せる → 左センサが遠い壁を見たときの値
 // しきい値は、前センサは壁あり(1)となし(2)の相乗平均、横センサは遠い壁(3・4)と壁なし(2)の平均にする。
-// 到達しきい値は前センサの壁ありの値から決める。測った値から決まるものだけを書き換えて保存する
+// 到達しきい値、front_stop_th、セットごとのslalom_front_thは、前センサの壁ありの値に比率を掛けて決める。
+// 測った値から決まるものだけを書き換えて保存する
 void ADJUST::sensorCalib(void)
 {
   t_sensor_base & b = g_sensor.base;
@@ -334,9 +335,19 @@ void ADJUST::sensorCalib(void)
     const float nowall = max((float)b.f_nowall, (float)b.f_wall / 16.0f);
     b.th_f = (short)lroundf(sqrtf((float)b.f_wall * nowall));
   }
+  // 前センサのしきい値は、前壁ありの値に、実機で合わせた値から決めた比率を掛けて作る(設計メモ §7)。
+  // front_stop_thとslalom_front_thは、0(使わない)にしてあれば0のままにする
+  auto permil = [&](int pml) { return (short)(((long)b.f_wall * pml + 500) / 1000); };
   if (got_wall) {
-    b.th_approach = (short)(((long)b.f_wall * FRONT_APPROACH_PCT + 50) / 100);
-    b.th_approach_slalom = (short)(((long)b.f_wall * FRONT_APPROACH_SLALOM_PCT + 50) / 100);
+    b.th_approach = permil(FRONT_APPROACH_PML);
+    b.th_approach_slalom = permil(FRONT_APPROACH_SLALOM_PML);
+    if (g_run.front_stop_th > 0) g_run.front_stop_th = permil(FRONT_STOP_TH_PML);
+    static const int front_pml[RUN_SET_NUM] = {
+      SLALOM_FRONT_TH_PML, SLALOM_FRONT_TH_FAST_PML, SLALOM_FRONT_TH_FASTER_PML};
+    for (int id = 0; id < RUN_SET_NUM; id++) {
+      short & th = g_run.run_set[id].slalom_front_th;
+      if (th > 0) th = permil(front_pml[id]);
+    }
   }
   // 横センサの壁なしの値は保存しないので、しきい値は手順2と3(4)を両方測ったときだけ作る。
   // モード3の側壁しきい値も同じ値にする(設計メモ §5)
@@ -350,6 +361,10 @@ void ADJUST::sensorCalib(void)
   Serial.printf(
     "th_sen_f=%d th_sen_f_approach=%d th_sen_f_approach_slalom=%d (base)\r\n", b.th_f,
     b.th_approach, b.th_approach_slalom);
+  Serial.printf(
+    "front_stop_th=%d slalom_front_th=%d/%d/%d (search/fast/faster, base)\r\n", g_run.front_stop_th,
+    g_run.run_set[RUN_SET_SEARCH].slalom_front_th, g_run.run_set[RUN_SET_FAST].slalom_front_th,
+    g_run.run_set[RUN_SET_FASTER].slalom_front_th);
   g_misc.buttonOk();
 }
 // 「決定」(SW2)がこの時間以上押され続けたら、調整メニューから走行モードの選択へ戻る

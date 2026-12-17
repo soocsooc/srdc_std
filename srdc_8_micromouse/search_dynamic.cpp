@@ -54,9 +54,11 @@ void SEARCH::slalomSideWallGet(bool * wall_r, bool * wall_l)
 
 void SEARCH::slalomFrontAlign(void)
 {
-  if (g_sensor.sen_f.is_wall && (g_sensor.sen_f.value <= g_sensor.th_approach_slalom)) {
-    g_run.oneStepDynamic(
-      0, (int)g_run.speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN);
+  if (g_run.slalom_front_th <= 0) return;
+  // セットごとのベース値にsen_ratioを掛ける。速いセットほどセンサの遅れで値が小さく出るので、低い値にしてある
+  const int th = (int)(((long)g_run.slalom_front_th * g_sensor.ratio_pct + 50) / 100);
+  if (g_sensor.sen_f.is_wall && (g_sensor.sen_f.value <= th)) {
+    g_run.oneStepDynamic(0, (int)g_run.speed, th, false, DYNAMIC_EXTEND_LEN);
   }
 }
 

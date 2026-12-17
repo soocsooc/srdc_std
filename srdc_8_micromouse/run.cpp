@@ -63,6 +63,8 @@ void RUN::runSetSelect(t_run_set_id id, bool print)
   slalom_tread_width = s.slalom_tread_width;
   slalom_entry_extra = s.slalom_entry_extra;
   slalom_exit_extra = s.slalom_exit_extra;
+  slalom_settle_len = s.slalom_settle_len;
+  slalom_front_th = s.slalom_front_th;
   slalomParamUpdate(print ? name[id] : nullptr);
   s.slalom_inner_ratio = slalom_inner_ratio;
   s.slalom_outer_gain = slalom_outer_gain;
@@ -280,6 +282,15 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
   }
 }
 
+// スラロームの前の直進。減速を区画境界のslalom_settle_len手前で終え、残りを等速で走る。速い直進から減速した
+// 直後に曲がると、減速の慣性が残ったまま旋回に入るため(設計メモ §3)。等速の区間は直進の半分までにする
+void RUN::straightToSlalom(int len, int max_sp, float acc)
+{
+  const int settle = constrain((int)slalom_settle_len, 0, len / 2);
+  straight(len - settle, (int)speed, max_sp, slalom_speed, acc);
+  if ((settle > 0) && !aborted) oneStep(settle, (int)speed);
+}
+
 // 最小速度から指定速度まで加速して直進。止まった区画中心から走り出すので、横センサが前方の柱や
 // 隣の区画の壁を読む間(accel_wall_hold[mm])は、片壁で壁から離れる向きの補正だけを使う(設計メモ §18)
 void RUN::accelerate(int len, int finish_speed)
@@ -345,7 +356,8 @@ void RUN::oneStep(int len, int init_speed, int edge_origin)
 }
 
 // 指定速度から減速して停止。front_stop=trueなら、前センサの値がfront_stop_thに届いた所を
-// 止まる位置のfront_stop_remain[mm]手前とみなして、止まる距離を合わせる(設計メモ §19)
+// 止まる位置のfront_stop_remain[mm]手前とみなして、止まる距離を合わせる。また、残りが
+// FRONT_WALL_CTRL_OFF_LENを切った所で横の壁制御を止める(設計メモ §19)
 void RUN::decelerate(int len, float init_speed, bool front_stop)
 {
   int obj_step;
@@ -370,6 +382,12 @@ void RUN::decelerate(int len, float init_speed, bool front_stop)
     }
   };
 
+  // 横センサが前壁の角や次の区画の壁を読んで壁ありになり、ない壁へ寄せるのを防ぐため、止まる直前は壁制御を止める
+  auto wallCtrlCheck = [&]() {
+    if (!front_stop || !con_wall.enable) return;
+    if ((len_eff - step_lr_len) < FRONT_WALL_CTRL_OFF_LEN) con_wall.enable = false;
+  };
+
   controlInterruptStop();
   accel = search_accel;
   upper_speed_limit = init_speed;
@@ -386,6 +404,7 @@ void RUN::decelerate(int len, float init_speed, bool front_stop)
     speedSet(speed_target_l, speed_target_r);
     if (aborted) break;
     frontStopCheck(false);
+    wallCtrlCheck();
     if (
       // 停止に必要な距離へ入ったら減速を開始
       (int)(len_eff - step_lr_len) <
@@ -401,6 +420,7 @@ void RUN::decelerate(int len, float init_speed, bool front_stop)
     speedSet(speed_target_l, speed_target_r);
     if (aborted) break;
     frontStopCheck(true);
+    wallCtrlCheck();
     if (step_lr > obj_step) {
       break;
     }

@@ -58,7 +58,14 @@ static void costMake(bool slalom, short v_max_mm, t_path_cost * c)
   c->straight[0] = 0;
   c->goal[0] = (uint32_t)(trapTime(HALF_SECTION, v_c, MIN_SPEED, v_c, a) + wait);
   for (int k = 1; k < MAZESIZE_MAX; k++) {
-    c->straight[k] = (uint32_t)trapTime(k * SECTION, v_c, v_c, v_max, a_fast);
+    if (slalom) {
+      // straightToSlalom()は減速をslalom_settle_len手前で終え、残りをslalom_speedで走る
+      const int settle = min((int)g_run.slalom_settle_len, k * SECTION / 2);
+      c->straight[k] = (uint32_t)(trapTime(k * SECTION - settle, v_c, v_c, v_max, a_fast) +
+                                  settle / v_c * 1.0e6f);
+    } else {
+      c->straight[k] = (uint32_t)trapTime(k * SECTION, v_c, v_c, v_max, a_fast);
+    }
     c->goal[k] = (uint32_t)(trapTime(k * SECTION, v_c, v_stop, v_max, a_fast) +
                             trapTime(HALF_SECTION, v_stop, MIN_SPEED, v_stop, a) + wait);
   }
@@ -273,7 +280,11 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
         break;
       case right:
       case left: {
-        straightFlush(g_run.slalom_speed);
+        // 減速の慣性を収めてから曲がるため、slalom_settle_lenの手前で減速を終える(設計メモ §3)
+        if (straight_count > 0) {
+          g_run.straightToSlalom(straight_count * SECTION, v_max, g_run.fast_accel);
+          straight_count = 0;
+        }
         // 側壁はゴール区画の記録と同じth_wall_slalomで判定する
         bool wall_r, wall_l;
         g_search.slalomSideWallGet(&wall_r, &wall_l);
