@@ -37,7 +37,7 @@ static float trapTime(float len, float v0, float v1, float vmax, float a)
 }
 
 // 走行パラメータから経路探索の重み(各動作の時間)を作る。slalom=trueでrunSlalom()用。
-// v_maxは直進区間の最高速度[mm/s](設計メモ §11)
+// v_max_mmは直進区間の最高速度[mm/s](設計メモ §11)
 static void costMake(bool slalom, short v_max_mm, t_path_cost * c)
 {
   const float a = g_run.search_accel * 1000.0f;     // 半区画の加減速(曲がり角・ゴールの前後)

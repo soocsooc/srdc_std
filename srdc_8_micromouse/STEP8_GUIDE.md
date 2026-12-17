@@ -94,9 +94,9 @@ ESP32-DevKitC-32E（無印 ESP32）とモータドライバ EIC4311（SLA7078 �
 
 | 番号 | 関数 | 動作 |
 | --- | --- | --- |
-| 1 | `SEARCH::lefthandGetWall()` | 左手法で走りながら壁を記録する。ゴールに着くかスイッチを押すと止まり、迷路情報を保存。巡航速度は `stoppableSpeed(HALF_SECTION)` |
-| 2 | `SEARCH::adachiDynamic()` | 足立法でゴールまで探索 → 180° 回転 → ゴールアピール → スタートへ探索しながら戻る → 迷路情報を保存。前壁が見えたら区画境界とみなす `oneStepDynamic()` で進む（[設計メモ §4](DESIGN_NOTES.md)）。直進の前半で前壁の見落としを見張る（[設計メモ §15](DESIGN_NOTES.md)）。巡航速度は `stoppableSpeed(HALF_SECTION)` |
-| 3 | `SEARCH::adachiSlalomDynamic()` | モード 2 の 90° 旋回を `slalomCell()` にしたもの。到達判定と側壁にモード 3 専用のしきい値を使う（[設計メモ §4・§5](DESIGN_NOTES.md)）。巡航速度は `stoppableSpeed(HALF_SECTION)` |
+| 1 | `SEARCH::lefthandGetWall()` | 左手法で走りながら壁を記録する。ゴールに着くかスイッチを押すと止まり、迷路情報を保存。速度は `search_speed`（走り出しとゴールで止まるときは `stoppableSpeed(HALF_SECTION)`） |
+| 2 | `SEARCH::adachiDynamic()` | 足立法でゴールまで探索 → 180° 回転 → ゴールアピール → スタートへ探索しながら戻る → 迷路情報を保存。前壁が見えたら区画境界とみなす `oneStepDynamic()` で進む（[設計メモ §4](DESIGN_NOTES.md)）。前壁を見落としていたら、直進の前半で気付いて区画中心で止まる（[設計メモ §15](DESIGN_NOTES.md)）。区画を走る速度は `stoppableSpeed(HALF_SECTION)` |
+| 3 | `SEARCH::adachiSlalomDynamic()` | モード 2 の 90° 旋回を `slalomCell()` にしたもの。到達判定と側壁にモード 3 専用のしきい値を使う（[設計メモ §4・§5](DESIGN_NOTES.md)）。区画を走る速度は `stoppableSpeed(HALF_SECTION)` |
 | 4 | `FAST::run()` | 保存した迷路情報で走行時間が最短の経路をゴールへ走る。復路はモード 2 の走り方で探索しながら戻り、迷路情報を保存 |
 | 5 | `FAST::runSlalom()` | モード 4 の 90° 旋回を `slalomCell()` にしたもの。復路はモード 3 の走り方で探索 |
 | 6 | `mapErase()` | Flash の迷路情報を消去する。モータは動かさない。完了すると確認音が鳴る |

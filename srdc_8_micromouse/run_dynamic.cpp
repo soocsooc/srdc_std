@@ -16,10 +16,8 @@
 
 #include "pico_common.h"
 
-// 前センサの値がthを超えるか、max_lenに達したら終えるoneStep()(設計メモ §4)。
-// debug_log=trueでログを出し、スイッチですぐstop()できる。中断したらtrueを返す。
-// 前センサの値で終えたかどうかはlastThReached()で分かる。edge_originを渡すと壁切れ補正をする(設計メモ §17)。
-// th_min_lenを走るまでは前センサの値で終えない(設計メモ §18)
+// 前センサの値がthを超えるか、max_lenに達したら等速のまま終える(設計メモ §4)。引数はrun.hを参照。
+// 前センサの値で終えたかどうかはlastThReached()で分かる
 bool RUN::oneStepDynamic(
   int max_len, int init_speed, int th, bool debug_log, int extend_len, int edge_origin,
   int th_min_len)

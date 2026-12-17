@@ -30,7 +30,7 @@ static void lefthandTurn(t_local_direction dir, int times)
 // myposは呼び出し前にg_map.positionInit()で初期化しておくこと
 void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
 {
-  const int cruise_speed = g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる巡航速度
+  const int cruise_speed = g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる速度
 
   // スタート区画から北へ半区画進み、最初の区画に入る
   g_run.startAccelerate(HALF_SECTION, cruise_speed);
@@ -82,9 +82,9 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
   switchGet();  // スイッチで終えたときは、離されるのを待つ
 }
 
-// 区画境界から1区画直進する。前半(区画中心まで)は前センサを見張り、th_f_guardを超えたら
-// 区画境界で前壁を見落としたとみなして区画中心で止まり、trueを返す。超えなければ次の区画境界まで
-// 進んでfalseを返す(設計メモ §15)
+// 区画境界から1区画直進する。前半(区画中心まで)に前センサの値がth_f_guardを超えたら、区画境界で
+// 前壁を見落としたとみなして区画中心で止まり、trueを返す。超えなければ次の区画境界まで進んで
+// falseを返す(設計メモ §15)
 bool SEARCH::straightGuarded(int speed, int th_second)
 {
   // 前半は区画境界から、後半は区画中心から走るので、壁切れ補正にはその位置を渡す(設計メモ §17)

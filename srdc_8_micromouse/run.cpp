@@ -601,8 +601,8 @@ double RUN::slalomLength(double obj_th)
   return hi;
 }
 
-// 停止せず外輪の増速と内輪の減速で指定角度[度]曲がる。軌跡は速度によらず、並進速度は
-// slalom_speedまで下げて次の動作へつなげる。詳細は設計メモ §3参照
+// 停止せず外輪の増速と内輪の減速で指定角度[度]曲がる。軌跡は速度によらない。並進速度は
+// slalom_speedより速ければslalom_speedまで下げ、そのまま次の動作へつなげる(設計メモ §3)
 void RUN::slalom(t_local_direction dir, float angle)
 {
   const double obj_th = (double)angle * PI / 180.0;
