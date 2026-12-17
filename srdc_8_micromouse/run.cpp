@@ -64,6 +64,7 @@ void RUN::runSetSelect(t_run_set_id id, bool print)
   slalom_entry_extra = s.slalom_entry_extra;
   slalom_exit_extra = s.slalom_exit_extra;
   slalom_settle_len = s.slalom_settle_len;
+  slalom_front_th = s.slalom_front_th;
   slalomParamUpdate(print ? name[id] : nullptr);
   s.slalom_inner_ratio = slalom_inner_ratio;
   s.slalom_outer_gain = slalom_outer_gain;

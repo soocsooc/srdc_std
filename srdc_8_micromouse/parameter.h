@@ -157,6 +157,12 @@
 // 速い直進から減速した直後に曲がると、減速の慣性が残ったまま旋回に入るため(設計メモ §3)。0なら区画境界で減速を終える
 #define SLALOM_SETTLE_LEN_INIT 0
 
+// スラロームの前に、前壁が見えていて前センサの値がこのしきい値(ベース値。sen_ratioを掛けて使う)に届いていなければ、
+// 届くまで進んでから曲がる(slalomFrontAlign()、設計メモ §4・§11)。前センサの値は平滑化で遅れて出るので、
+// 速いセットほど低い値が合う。実機のログでは、探索(400mm/s)は450、最短(600mm/s)は385で旋回後に区画の中心を通った。
+// 0なら位置を合わせない
+#define SLALOM_FRONT_TH_INIT 450
+
 // ---- 最短・最速のセット ----
 
 // 最短(モード4・5の往路)と最速(モード8)で使う半区画の加減速度とスラロームの値(設計メモ §12)。
@@ -172,6 +178,7 @@
 #define SLALOM_ENTRY_EXTRA_FAST_INIT SLALOM_ENTRY_EXTRA_INIT
 #define SLALOM_EXIT_EXTRA_FAST_INIT SLALOM_EXIT_EXTRA_INIT
 #define SLALOM_SETTLE_LEN_FAST_INIT SLALOM_SETTLE_LEN_INIT
+#define SLALOM_FRONT_TH_FAST_INIT 385
 // 最速。張り出しは約90.4mmで、HALF_SECTIONの90mmをわずかに超える
 #define SEARCH_ACCEL_FASTER_INIT SEARCH_ACCEL_INIT
 #define FAST_ACCEL_FASTER_INIT FAST_ACCEL_INIT
@@ -183,6 +190,7 @@
 #define SLALOM_ENTRY_EXTRA_FASTER_INIT SLALOM_ENTRY_EXTRA_INIT
 #define SLALOM_EXIT_EXTRA_FASTER_INIT SLALOM_EXIT_EXTRA_INIT
 #define SLALOM_SETTLE_LEN_FASTER_INIT SLALOM_SETTLE_LEN_INIT
+#define SLALOM_FRONT_TH_FASTER_INIT 385  // 実機でまだ合わせていない
 
 // 調整モードで使うセット(0:探索、1:最短、2:最速)
 #define ADJUST_SET_INIT 0
@@ -323,6 +331,7 @@
 #define SLALOM_EXIT_EXTRA_MIN -20
 #define SLALOM_EXIT_EXTRA_MAX 30
 #define SLALOM_SETTLE_LEN_MAX HALF_SECTION
+#define SLALOM_FRONT_TH_MAX 4095
 
 // ---- 表示・音・電源 ----
 
