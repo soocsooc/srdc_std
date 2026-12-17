@@ -356,9 +356,9 @@ t_ms,speed,speed_l,speed_r,sen_f,sen_r,sen_l,x,y,dir,wall_ctrl,turn,ctrl_r,ctrl_
 | 速度 [mm/s] | `search_speed` | `max_speed` | `max_speed_faster` |
 | 半区画の加減速度 [m/s²] | `search_accel` | `search_accel_fast` | `search_accel_faster` |
 | 直進区間の加速度 [m/s²] | （使わない） | `fast_accel` | `fast_accel_faster` |
-| スラローム | `slalom_speed` など 7 項目 | 探索のキー＋`_fast` | 探索のキー＋`_faster` |
+| スラローム | `slalom_speed` など 8 項目 | 探索のキー＋`_fast` | 探索のキー＋`_faster` |
 
-- スラロームの 7 項目は `slalom_speed`・`slalom_inner_ratio`・`slalom_outer_gain`・`slalom_ramp_len`・`slalom_tread_w`・`slalom_entry_extra`・`slalom_exit_extra` です
+- スラロームの 8 項目は `slalom_speed`・`slalom_inner_ratio`・`slalom_outer_gain`・`slalom_ramp_len`・`slalom_tread_w`・`slalom_entry_extra`・`slalom_exit_extra`・`slalom_settle_len` です
 - 探索の速度 `search_speed` は、最短走行の曲がり角の速度と超信地旋回の上限にも使います。`turn_accel` と U ターンの値は共通です
 - どのキーもシリアルの `set` と Web の `Run Parameter Set`（§10）で変えられます
 - セットに分ける前に保存した `/parameters.txt` を読むと、最短・最速の追加のキーには探索の値（`fast_accel_faster` は `fast_accel`）が入ります
@@ -474,6 +474,7 @@ Web ページの最下部にも同じ内容を表示しています。
 | `SLALOM_TREAD_WIDTH_INIT` | 96（実機で合わせた値） | スラロームの旋回角に使うトレッド幅 [mm]。0 なら `tread_w` と同じ値を使う |
 | `SLALOM_ENTRY_EXTRA_INIT` | 0 | `slalomCell()` の旋回前の直進に足す距離 [mm]（−20〜30） |
 | `SLALOM_EXIT_EXTRA_INIT` | 0 | `slalomCell()` の旋回後の直進に足す距離 [mm]（−20〜30） |
+| `SLALOM_SETTLE_LEN_INIT` | 0 | スラロームの前の直進で、減速を区画境界のこの距離 [mm] 手前で終え、残りを `slalom_speed` で走る（0〜90、[設計メモ §3](DESIGN_NOTES.md)） |
 | `SLALOM_SPEED_FAST_INIT`／`SLALOM_INNER_RATIO_FAST_INIT`／`SLALOM_OUTER_GAIN_FAST_INIT` | 700／0.3／0.4 | 最短のセットのスラロームの速度と形（張り出しは約 88mm） |
 | `SEARCH_ACCEL_FAST_INIT`・ほかの `SLALOM_*_FAST_INIT` | 探索のセットと同じ | 最短のセットの半区画の加減速度とスラロームの値 |
 | `SLALOM_SPEED_FASTER_INIT`／`SLALOM_INNER_RATIO_FASTER_INIT`／`SLALOM_OUTER_GAIN_FASTER_INIT` | 700／0.35／0.5 | 最速のセットのスラロームの速度と形（張り出しは約 90.4mm で、90mm をわずかに超える） |

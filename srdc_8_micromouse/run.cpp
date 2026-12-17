@@ -63,6 +63,7 @@ void RUN::runSetSelect(t_run_set_id id, bool print)
   slalom_tread_width = s.slalom_tread_width;
   slalom_entry_extra = s.slalom_entry_extra;
   slalom_exit_extra = s.slalom_exit_extra;
+  slalom_settle_len = s.slalom_settle_len;
   slalomParamUpdate(print ? name[id] : nullptr);
   s.slalom_inner_ratio = slalom_inner_ratio;
   s.slalom_outer_gain = slalom_outer_gain;
@@ -278,6 +279,15 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
   } else {
     stay(min((double)speed, (double)finish_speed));
   }
+}
+
+// スラロームの前の直進。減速を区画境界のslalom_settle_len手前で終え、残りを等速で走る。速い直進から減速した
+// 直後に曲がると、減速の慣性が残ったまま旋回に入るため(設計メモ §3)。等速の区間は直進の半分までにする
+void RUN::straightToSlalom(int len, int max_sp, float acc)
+{
+  const int settle = constrain((int)slalom_settle_len, 0, len / 2);
+  straight(len - settle, (int)speed, max_sp, slalom_speed, acc);
+  if ((settle > 0) && !aborted) oneStep(settle, (int)speed);
 }
 
 // 最小速度から指定速度まで加速して直進。止まった区画中心から走り出すので、横センサが前方の柱や

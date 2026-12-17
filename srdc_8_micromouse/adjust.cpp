@@ -18,13 +18,13 @@ ADJUST g_adjust;
 
 // スラロームの間の直進。終わりの速度はslalom_speed。最高速度と加速度は、探索のセットではsearch_speedと
 // search_accel、最短・最速のセットでは最短走行と同じmax_speedとfast_accel(設計メモ §12)。
-// 最高速度がslalom_speedより遅ければ、straight()がslalom_speedまで上げる
+// 最高速度がslalom_speedより遅ければ、straight()がslalom_speedまで上げる。減速はslalom_settle_len手前で終える
 static void slalomStraight(int len)
 {
   const bool search = (g_run.adjust_set == RUN_SET_SEARCH);
   const int v_max = search ? g_run.search_speed : g_run.max_speed;
   const float acc = search ? 0.0f : g_run.fast_accel;
-  g_run.straight(len, g_run.speed, v_max, g_run.slalom_speed, acc);
+  g_run.straightToSlalom(len, v_max, acc);
 }
 
 // センサ値と電池電圧をシリアルモニタに表示

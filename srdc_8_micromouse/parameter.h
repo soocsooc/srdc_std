@@ -153,6 +153,10 @@
 // 0なら旋回後の直進はHALF_SECTION − slalom_offset。シミュレータ(gui_sim)では2mmで出口の偏りが打ち消された(設計メモ §3)
 #define SLALOM_EXIT_EXTRA_INIT 0
 
+// スラロームの前の直進で、減速を区画境界のこの距離[mm]手前で終え、残りをslalom_speedの等速で走る。
+// 速い直進から減速した直後に曲がると、減速の慣性が残ったまま旋回に入るため(設計メモ §3)。0なら区画境界で減速を終える
+#define SLALOM_SETTLE_LEN_INIT 0
+
 // ---- 最短・最速のセット ----
 
 // 最短(モード4・5の往路)と最速(モード8)で使う半区画の加減速度とスラロームの値(設計メモ §12)。
@@ -167,6 +171,7 @@
 #define SLALOM_TREAD_WIDTH_FAST_INIT SLALOM_TREAD_WIDTH_INIT
 #define SLALOM_ENTRY_EXTRA_FAST_INIT SLALOM_ENTRY_EXTRA_INIT
 #define SLALOM_EXIT_EXTRA_FAST_INIT SLALOM_EXIT_EXTRA_INIT
+#define SLALOM_SETTLE_LEN_FAST_INIT SLALOM_SETTLE_LEN_INIT
 // 最速。張り出しは約90.4mmで、HALF_SECTIONの90mmをわずかに超える
 #define SEARCH_ACCEL_FASTER_INIT SEARCH_ACCEL_INIT
 #define FAST_ACCEL_FASTER_INIT FAST_ACCEL_INIT
@@ -177,6 +182,7 @@
 #define SLALOM_TREAD_WIDTH_FASTER_INIT SLALOM_TREAD_WIDTH_INIT
 #define SLALOM_ENTRY_EXTRA_FASTER_INIT SLALOM_ENTRY_EXTRA_INIT
 #define SLALOM_EXIT_EXTRA_FASTER_INIT SLALOM_EXIT_EXTRA_INIT
+#define SLALOM_SETTLE_LEN_FASTER_INIT SLALOM_SETTLE_LEN_INIT
 
 // 調整モードで使うセット(0:探索、1:最短、2:最速)
 #define ADJUST_SET_INIT 0
@@ -308,6 +314,7 @@
 #define SLALOM_ENTRY_EXTRA_MAX 30
 #define SLALOM_EXIT_EXTRA_MIN -20
 #define SLALOM_EXIT_EXTRA_MAX 30
+#define SLALOM_SETTLE_LEN_MAX HALF_SECTION
 
 // ---- 表示・音・電源 ----
 

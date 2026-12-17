@@ -59,6 +59,8 @@
 
 `slalom_exit_extra`（既定 0mm）はスラロームの出口の偏りを打ち消すために旋回後の直進へ足す距離です。sim（gui_sim）では、内輪のパルスの周期の変更が次のパルスまで遅れるため、出口が毎回 2〜4mm 手前になります。スラロームが続くと、この偏りが次の旋回の入口の遅れとしてたまり、出口の横ずれに変わって壁に当たることがあります。sim の乱数迷路 200 個では、2mm にするとモード 5（モード 4 の後）の成功が 196 から 200 に増えましたが、モード 3 は 200 から 198 に減りました。4mm 以上では、どちらも悪くなりました。実機の偏りはまだ測っていないので既定は 0 にしてあります。調整モード 7・9 で出口の位置を測り、手前に偏っていればその分だけ正にします。
 
+`slalom_settle_len`（既定 0mm）は、スラロームの前の直進で減速を終える位置を、区画境界からこの距離だけ手前にします。残りは `slalom_speed` の等速で走ります。最速のセットのように速い直進から減速した直後に曲がると、減速の慣性が残ったまま旋回に入り、旋回が乱れるためです。減速は `straight()` で `len − slalom_settle_len` 走る間に終え、残りを `oneStep()` で走ります（`RUN::straightToSlalom()`）。等速の区間は直進の半分までにします。使うのはモード 5・8 の曲がり角の前の直進と、調整モード 3・7 の直進です。モード 5・8 の経路の重み（§11）も、この等速の区間を含めて計算します
+
 `slalom_offset` は `slalomParamUpdate()` が `slalom()` と同じ f の変化を数値積分して求めます。パラメータを反映するとき（読み込み、Web の保存、シリアルの `set`。`paramApply()`）にセットごと（§12）に計算し、Serial と Web UI に表示します。モードの開始でセットを選ぶときは計算し直すだけで、表示はしません。90mm を超えると旋回が区画に収まりません。
 
 | `slalom_inner_ratio` | `slalom_ramp_len` | `slalom_outer_gain` | `slalom_offset`（tread 65mm） | `slalom_offset`（tread 100.95mm） |
@@ -220,7 +222,7 @@
 
 速度・加速度・スラロームの値は探索・最短・最速の 3 つのセット（`RUN::run_set[]`、`t_run_set`）に分けて持ちます。探索の旋回を変えずに最短だけスラロームを速くする、といった合わせ方ができます。
 
-- セットの値：速度（探索は区画を走る速度の上限 `search_speed`、最短・最速は直進区間の最高速度 `max_speed`／`max_speed_faster`）、半区画の加減速度（`search_accel`）、直進区間の加速度（`fast_accel`。探索では使わない）、スラロームの 7 項目（`slalom_speed`・`slalom_inner_ratio`・`slalom_outer_gain`・`slalom_ramp_len`・`slalom_tread_w`・`slalom_entry_extra`・`slalom_exit_extra`）
+- セットの値：速度（探索は区画を走る速度の上限 `search_speed`、最短・最速は直進区間の最高速度 `max_speed`／`max_speed_faster`）、半区画の加減速度（`search_accel`）、直進区間の加速度（`fast_accel`。探索では使わない）、スラロームの 8 項目（`slalom_speed`・`slalom_inner_ratio`・`slalom_outer_gain`・`slalom_ramp_len`・`slalom_tread_w`・`slalom_entry_extra`・`slalom_exit_extra`・`slalom_settle_len`）
 - 共通の値：`turn_accel`、`uturn_back_len`・`wall_return_len`・`uturn_speed`、壁制御のゲインなど
 - 使い分け：モード 1〜3 と、モード 4・5 の復路は探索のセット、モード 4・5 の往路は最短のセット、モード 8 は最速のセットです。調整モードは `adjust_set`（0：探索、1：最短、2：最速）で選んだセットを使います
 - 切り替え：`RUN::runSetSelect()` がセットの値を走行関数の読む変数（`search_accel`・`max_speed`・`slalom_inner_ratio` など）へ写し、`slalom_offset` を計算し直します。`MISC::modeExec()` の始めと復路の前は探索、`FAST::run()`・`runSlalom()` は最短、`runSlalomFaster()` は最速、`ADJUST::modeExec()` は `adjust_set` のセットを選びます。`search_speed` だけはどのセットでも探索のセットの値です（最短の曲がり角の速度と `rotate()` の上限に使う）

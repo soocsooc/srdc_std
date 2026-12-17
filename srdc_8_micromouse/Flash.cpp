@@ -32,7 +32,7 @@ typedef struct
 #define SPEED_RANGE MIN_SPEED, SPEED_SANITY_MAX
 #define ACCEL_RANGE 0.001f, ACCEL_SANITY_MAX
 
-// セットidのスラロームの7項目。キーはslalom_*に接尾辞sfxを付け、初期値はSLALOM_*<M>_INIT。
+// セットidのスラロームの8項目。キーはslalom_*に接尾辞sfxを付け、初期値はSLALOM_*<M>_INIT。
 // 1項目を2行に並べた形を保つため、clang-formatで整形しない
 // clang-format off
 #define RUN_SET_SLALOM_PARAMS(sfx, id, M)                                                    \
@@ -49,7 +49,9 @@ typedef struct
   {"slalom_entry_extra" sfx, PARAM_SHORT, &g_run.run_set[id].slalom_entry_extra,             \
    SLALOM_ENTRY_EXTRA##M##_INIT, SLALOM_ENTRY_EXTRA_MIN, SLALOM_ENTRY_EXTRA_MAX},            \
   {"slalom_exit_extra" sfx, PARAM_SHORT, &g_run.run_set[id].slalom_exit_extra,               \
-   SLALOM_EXIT_EXTRA##M##_INIT, SLALOM_EXIT_EXTRA_MIN, SLALOM_EXIT_EXTRA_MAX}
+   SLALOM_EXIT_EXTRA##M##_INIT, SLALOM_EXIT_EXTRA_MIN, SLALOM_EXIT_EXTRA_MAX},               \
+  {"slalom_settle_len" sfx, PARAM_SHORT, &g_run.run_set[id].slalom_settle_len,               \
+   SLALOM_SETTLE_LEN##M##_INIT, 0, SLALOM_SETTLE_LEN_MAX}
 // clang-format on
 
 static const t_param_entry param_table[] = {
