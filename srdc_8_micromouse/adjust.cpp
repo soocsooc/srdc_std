@@ -444,7 +444,7 @@ void ADJUST::modeListPrint(void)
     "2: rotation check (tread_w)",
     "3: circuit check (4x4 slalom lap)",
     "4: straight to front wall (con_kp, edge_pos)",
-    "5: straight 3 sections (tire_d)",
+    "5: straight 7 sections (tire_d)",
     "6: adc view (serial)",
     "7: slalom sequence check",
     "8: straight sensor diag",
