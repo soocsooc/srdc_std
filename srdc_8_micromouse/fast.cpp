@@ -45,7 +45,7 @@ static void costMake(bool slalom, short v_max_mm, t_path_cost * c)
   const float v_stop = (float)g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる速度
   const float v_c = slalom ? (float)g_run.slalom_speed : v_stop;   // 直進区間の始めと終わりの速度
   const float v_max = (float)v_max_mm;
-  const float wait = STOP_WAIT_MS * 1000.0f;  // stop()の待ち時間
+  const float wait = g_run.stop_wait_ms * 1000.0f;  // stop()の待ち時間
 
   // 超信地旋回(rotate())。片輪がtread_width×π/4×times走る間をturn_accelで加減速する
   auto rotTime = [&](int times) {

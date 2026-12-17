@@ -83,6 +83,7 @@ public:
   short edge_pos_l;
   // accelerate()で走り出してから、片壁の壁制御で壁から離れる向きの補正だけを使う距離[mm]。0なら制限しない(設計メモ §18)
   short accel_wall_hold;
+  short stop_wait_ms;  // stop()で機体が止まるまで待つ時間[ms]
   // 減速中に前センサの値がfront_stop_th(ベース値)に届いた所を、止まる位置のfront_stop_remain[mm]手前とみなす。
   // front_stop_thが0なら合わせない(設計メモ §19)
   short front_stop_th;

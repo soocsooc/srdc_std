@@ -199,7 +199,7 @@
 | 超信地旋回 | 片輪の `tread_width`×π/4×回数 を `turn_accel` で加減速（上限 `search_speed`）＋ 待ち | 走り出すときの向き合わせだけ同左 |
 | ゴール | k 区画を v_c → `stoppableSpeed(HALF_SECTION)`（加速度は `fast_accel`）＋ 半区画で停止 ＋ 待ち | 同左 |
 
-- 待ちは `stop()` の `STOP_WAIT_MS`（300ms）です
+- 待ちは `stop()` の `stop_wait_ms`（初期値 100ms）です
 - 最短走行で複数区画をまとめて走る `straight()` は `fast_accel` で加減速します。曲がり角とゴールの前後の半区画（`accelerate()`・`decelerate()`）は探索と同じ `search_accel` です。v_c を決める `stoppableSpeed()` が `search_accel` で計算しているので、半区画の減速もそれに合わせます。重みも同じ分け方で計算します
 - モード 5 の旋回は、旋回中の減速や軌跡の長さを無視して、区画を `slalom_speed` で走るとみなしています
 - 時間が同じ経路が複数あるときは、先に確定した方を選びます。旋回の少ない経路は時間でも有利なので、別の優先度は付けていません

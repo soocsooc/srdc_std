@@ -211,7 +211,7 @@ void RUN::stop(void)
 {
   stepperStop();
   if (aborted) return;  // 強制終了の後は、残りの走行関数をすぐ終える
-  delay(STOP_WAIT_MS);
+  delay(stop_wait_ms);
 }
 
 // init_speedからmax_spまで加速して直進し、残りの距離が制動距離を切ったらfinish_speedまで減速する。

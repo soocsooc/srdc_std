@@ -128,6 +128,9 @@
 #define SEARCH_ACCEL_INIT 1.0       // 半区画の加減速度[m/s^2]
 #define FAST_ACCEL_INIT 2.5         // 最短走行の直進区間の加速度[m/s^2]
 #define TURN_ACCEL_INIT 1.0         // 超信地旋回の加速度[m/s^2]
+// stop()で機体が止まるまで待つ時間[ms]。超信地旋回の前後などで止まるたびに待つ。短すぎると揺れが残ったまま
+// 次の動作を始め、向きがずれることがある
+#define STOP_WAIT_MS_INIT 100
 
 // ---- スラローム ----
 
@@ -208,8 +211,7 @@
 
 // ---- 走行の基本動作 ----
 
-#define MIN_SPEED 30      // 最低速度[mm/s]
-#define STOP_WAIT_MS 300  // stop()で機体が止まるまで待つ時間[ms]
+#define MIN_SPEED 30  // 最低速度[mm/s]
 
 // 旋回のタイムアウト[ms]。旋回が終わらないときに止める(設計メモ §8)
 #define TURN_TIMEOUT_MS 3000

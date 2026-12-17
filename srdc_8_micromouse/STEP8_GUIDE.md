@@ -223,7 +223,7 @@ mapWrite()
 | `startAccelerate(len, finish, align)` | 後ろ壁に当てて区画の中心に合わせてから加速する（[設計メモ §6](DESIGN_NOTES.md)） |
 | `stoppableSpeed(len)` | `len` で止まり切れる速度（[設計メモ §11](DESIGN_NOTES.md)） |
 | `stay(speed)` | 等速のまま、パルスカウンタをクリアする。迷路の判断をしている間もタイヤを止めずに転がし続けるために使う |
-| `stop()` | パルスの出力を止め、300ms 待つ |
+| `stop()` | パルスの出力を止め、`stop_wait_ms`（初期値 100ms）待つ |
 
 - 距離はパルス数で測ります。`pulse = tire_diameter × π / PULSE_PER_REV`（[設計メモ §1](DESIGN_NOTES.md)）
 - `straight()`・`oneStep()`・`decelerate()` は開始時にパルスカウンタをクリアしません（[設計メモ §2](DESIGN_NOTES.md)）
@@ -464,6 +464,7 @@ Web ページの最下部にも同じ内容を表示しています。
 | `CON_WALL_KD_INIT` | 0.0 | 壁の PD 制御の微分ゲイン（0 なら P 制御と同じ） |
 | `SEARCH_ACCEL_INIT` | 1.0 | 探索のセットの半区画の加減速度 [m/s²] |
 | `TURN_ACCEL_INIT` | 1.0 | `rotate()` の加速度 [m/s²] |
+| `STOP_WAIT_MS_INIT` | 100 | `stop()` で機体が止まるまで待つ時間 [ms]（0〜1000）。超信地旋回の前後などで止まるたびに待つ |
 | `FAST_ACCEL_INIT` | 2.5 | 最短のセットの直進区間の加速度 [m/s²] |
 | `SEARCH_SPEED_INIT` | 400 | 探索速度 [mm/s] |
 | `MAX_SPEED_INIT` | 1000 | 最短走行の最高速度 [mm/s] |
