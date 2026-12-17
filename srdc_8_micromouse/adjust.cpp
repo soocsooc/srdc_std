@@ -16,6 +16,17 @@
 
 ADJUST g_adjust;
 
+// スラロームの間の直進。終わりの速度はslalom_speed。最高速度と加速度は、探索のセットではsearch_speedと
+// search_accel、最短・最速のセットでは最短走行と同じmax_speedとfast_accel(設計メモ §12)。
+// 最高速度がslalom_speedより遅ければ、straight()がslalom_speedまで上げる
+static void slalomStraight(int len)
+{
+  const bool search = (g_run.adjust_set == RUN_SET_SEARCH);
+  const int v_max = search ? g_run.search_speed : g_run.max_speed;
+  const float acc = search ? 0.0f : g_run.fast_accel;
+  g_run.straight(len, g_run.speed, v_max, g_run.slalom_speed, acc);
+}
+
 // センサ値と電池電圧をシリアルモニタに表示
 // いずれかのスイッチを押すと表示を終了して呼び出し元へ戻る
 void ADJUST::adcView(void)
@@ -86,16 +97,16 @@ void ADJUST::rotationCheck(void)
 
 // 4x4区画コースの最外周をスラローム旋回でつないで周回する。各辺は2区画の直進+角の
 // slalomCell()。スイッチの判定は角を曲がった後の区画境界でのみ行う(設計メモ §3)。
-// 旋回はslalomCell(right, true)で呼び、直進中とスラローム中でLEDの表示を変える
+// 旋回はslalomCell(right, true)で呼び、直進中とスラローム中でLEDの表示を変える。直進はslalomStraight()
 void ADJUST::circuitCheck(void)
 {
   motorEnable();
   delay(500);
 
-  g_run.startAccelerate(HALF_SECTION, g_run.search_speed);
+  g_run.startAccelerate(HALF_SECTION, g_run.slalom_speed);
 
   do {
-    g_run.straight(SECTION * 2, g_run.speed, g_run.search_speed, g_run.slalom_speed);
+    slalomStraight(SECTION * 2);
     g_run.slalomCell(right, true);
   } while (!switchPressed());
 
@@ -121,7 +132,7 @@ void ADJUST::slalomSequenceCheck(void)
 
   // 旋回の直後に直進する
   ledSet(0b0001);
-  g_run.straight(SECTION, g_run.speed, g_run.search_speed, g_run.slalom_speed);
+  slalomStraight(SECTION);
 
   // U字: 同方向のslalomCell()を2回つなぐ
   ledSet(0b0100);

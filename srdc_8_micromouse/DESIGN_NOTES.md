@@ -36,6 +36,8 @@
 
 走行関数を追加・変更するときは、この表の前提を崩さないようにします。崩れると、次の動作の距離が気づかないうちに短くなります。
 
+`accelerate()` と `straight()` は、加速度を守って速度を上げます。`straight()` の終わりの速度が始めの速度より速いときは、始めの速度から加速して終わりの速度まで上げます。距離が足りず指定の速度に届かなければ、どちらも届いた速度の `stay()` で終え、次の動作はその速度から始めます。以前は届かなくても指定の速度に一気に上げていたので、走り出しの半区画のあとに `slalom_speed` へ跳ね上がっていました（`search_accel` 1.0m/s² で半区画を走ると約 425mm/s）。`slalom()` は始めの速度が `slalom_speed` より遅ければその速度で曲がり、旋回の軌跡は速度によりません（§3）
+
 ## §3 スラローム旋回
 
 ### 旋回の形
@@ -222,6 +224,7 @@
 - 共通の値：`turn_accel`、`uturn_back_len`・`wall_return_len`・`uturn_speed`、壁制御のゲインなど
 - 使い分け：モード 1〜3 と、モード 4・5 の復路は探索のセット、モード 4・5 の往路は最短のセット、モード 8 は最速のセットです。調整モードは `adjust_set`（0：探索、1：最短、2：最速）で選んだセットを使います
 - 切り替え：`RUN::runSetSelect()` がセットの値を走行関数の読む変数（`search_accel`・`max_speed`・`slalom_inner_ratio` など）へ写し、`slalom_offset` を計算し直します。`MISC::modeExec()` の始めと復路の前は探索、`FAST::run()`・`runSlalom()` は最短、`runSlalomFaster()` は最速、`ADJUST::modeExec()` は `adjust_set` のセットを選びます。`search_speed` だけはどのセットでも探索のセットの値です（最短の曲がり角の速度と `rotate()` の上限に使う）
+- 調整モード 3・7 のスラロームの間の直進（`slalomStraight()`）：探索のセットでは `search_speed` と `search_accel`、最短・最速のセットでは最短走行と同じ `max_speed` と `fast_accel` で走ります。最高速度が `slalom_speed` より遅くても、`straight()` は `slalom_speed` まで上げて終えます（§2）。走り出しは `slalom_speed` を目標に加速します
 - キー：最短・最速のキーは探索のキーに `_fast`・`_faster` を付けたものです。速度と直進区間の加速度だけは別の名前（`max_speed`・`max_speed_faster`・`fast_accel`・`fast_accel_faster`）です
 - 古いファイル：セットに分ける前の `/parameters.txt` には `_fast`・`_faster` のキーがありません。そのキーには、分ける前に共通だった値（探索のセットのキー。`fast_accel_faster` は `fast_accel`）を写します。写すのは写し元がファイルにあるときだけで、どちらもなければ `parameter.h` の初期値を使います
 

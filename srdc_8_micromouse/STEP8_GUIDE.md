@@ -212,8 +212,8 @@ mapWrite()
 
 | 関数 | 動作 |
 | --- | --- |
-| `accelerate(len, finish)` | `MIN_SPEED` から `finish` まで加速して `len` 進み、等速のまま終える |
-| `straight(len, init, max, finish)` | 加速し、残りの距離が制動距離を切ったら減速する。`finish` が `MIN_SPEED` なら止まり、それ以外は等速のまま終える。壁の PD 制御あり |
+| `accelerate(len, finish)` | `MIN_SPEED` から `finish` まで加速して `len` 進み、等速のまま終える。`finish` に届かなければ届いた速度で終える（[設計メモ §2](DESIGN_NOTES.md)） |
+| `straight(len, init, max, finish)` | 加速し、残りの距離が制動距離を切ったら減速する。`finish` が `MIN_SPEED` なら止まり、それ以外は等速のまま終える。`finish` が `init` より速ければ `finish` まで加速する。壁の PD 制御あり |
 | `oneStep(len, init)` | 加減速なしで `len` 進む |
 | `decelerate(len, init)` | 減速して止まる |
 | `oneStepDynamic(max_len, init, th, debug_log)` | 等速で進み、前センサの値が `th` を超えるか `max_len` に達したら、等速のまま終える（[設計メモ §4](DESIGN_NOTES.md)） |
@@ -349,7 +349,7 @@ t_ms,speed,speed_l,speed_r,sen_f,sen_r,sen_l,x,y,dir,wall_ctrl,turn,ctrl_r,ctrl_
 
 ### 走行パラメータのセット
 
-速度・加速度・スラロームの値は探索・最短・最速の 3 つのセットに分けて持ちます（[設計メモ §12](DESIGN_NOTES.md)）。モード 1〜3 と、モード 4・5 の復路は探索、モード 4・5 の往路は最短、モード 8 は最速のセットで走ります。調整モードは `adjust_set` で選んだセットで走ります。
+速度・加速度・スラロームの値は探索・最短・最速の 3 つのセットに分けて持ちます（[設計メモ §12](DESIGN_NOTES.md)）。モード 1〜3 と、モード 4・5 の復路は探索、モード 4・5 の往路は最短、モード 8 は最速のセットで走ります。調整モードは `adjust_set` で選んだセットで走ります。調整モード 3・7 のスラロームの間の直進は、最短・最速のセットでは `max_speed` と `fast_accel` で走ります。
 
 | 項目 | 探索 | 最短 | 最速 |
 | --- | --- | --- | --- |
