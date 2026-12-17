@@ -68,27 +68,27 @@
 
 // 区画境界(機体の中心を境界線に合わせる)で測った前センサ値。次の区画の奥の壁(174mm先)あり/なし(設計メモ §7)。
 // 実機の調整モード10で測った値
-#define SEN_F_WALL_INIT 301
-#define SEN_F_NOWALL_INIT 27
+#define SEN_F_WALL_INIT 305
+#define SEN_F_NOWALL_INIT 38
 
 // 機体が左右の中央にあるときの横センサ値。壁制御の目標値。区画中心では光が柱に当たるので、
 // 調整モード10は区画境界に置いて測る(設計メモ §7・§14)
-#define REF_SEN_R_INIT 523
-#define REF_SEN_L_INIT 430
+#define REF_SEN_R_INIT 603
+#define REF_SEN_L_INIT 174
 
 // 壁があると判断する閾値。調整モード10で測ると、遠い壁(反対側の壁に寄せたとき)と壁なしの値の平均で上書きされる
-#define TH_SEN_R_INIT 204
-#define TH_SEN_L_INIT 268
-// 前センサは区画境界で判定する。上のSEN_F_WALL/NOWALL_INIT(境界で前壁301、2区画先の壁だけなら27)の相乗平均。
+#define TH_SEN_R_INIT 130
+#define TH_SEN_L_INIT 54
+// 前センサは区画境界で判定する。上のSEN_F_WALL/NOWALL_INIT(境界で前壁305、2区画先の壁だけなら38)の相乗平均。
 // 調整モード10で測ると、壁あり/なしの相乗平均で上書きされる(設計メモ §7)
-#define TH_SEN_F_INIT 90
+#define TH_SEN_F_INIT 108
 
 // 走行中に前壁が近づいたと判断する前センサの閾値(設計メモ §4)
 // モード2用とモード3用。速度が違うため別の値にしてある
-// 区画境界で前壁を見たときの値(SEN_F_WALL_INITの301)より少し小さい。
+// 区画境界で前壁を見たときの値(SEN_F_WALL_INITの305)と同じか少し小さい。
 // 調整モード10で測ると、壁ありの値にFRONT_APPROACH_PCT/FRONT_APPROACH_SLALOM_PCTを掛けた値で上書きされる
-#define TH_SEN_F_APPROACH_INIT 285
-#define TH_SEN_F_APPROACH_SLALOM_INIT 300
+#define TH_SEN_F_APPROACH_INIT 290
+#define TH_SEN_F_APPROACH_SLALOM_INIT 305
 // 調整モード10で、区画境界での壁ありの値に掛けて到達しきい値にする比率[%](設計メモ §7)。
 // 実機で曲がり角の位置を見て合わせた値。区画境界付近では値が1mmあたり約5変わる
 #define FRONT_APPROACH_PCT 70
@@ -102,7 +102,7 @@
 // タイヤ径・トレッド幅は調整メニュー(モード7)とWeb調整で校正
 
 #define TIRE_DIAMETER_INIT (51.66)  // タイヤ径[mm]、直進距離に影響
-#define TREAD_WIDTH_INIT (100)      // トレッド幅[mm]、旋回角度に影響
+#define TREAD_WIDTH_INIT (101)      // トレッド幅[mm]、旋回角度に影響
 
 // スラロームの旋回角の計算に使うトレッド幅[mm]。0ならTREAD_WIDTHと同じ値を使う。曲がりながら走るときの
 // 実際のトレッド幅は超信地旋回のときと違うことがあるので別に持つ。旋回の終わりで曲がりすぎるなら小さくする(設計メモ §3)
@@ -140,9 +140,9 @@
 // スラロームの旋回の形(設計メモ §3)
 // 外輪 = 速度×(1 + OUTER_GAIN×f)、内輪 = 速度×(1 − (1 − INNER_RATIO)×f)
 // fは旋回の強さ。外輪がRAMP_LEN[mm]走る間にfを0→1へ上げ、旋回の終わりに同じ距離で1→0へ下げる
-// 下の値(SLALOM_TREAD_WIDTH_INITの96mm)では、一定区間の旋回半径は約67mm、張り出しは約82mm(設計メモ §3)
+// 下の値(SLALOM_TREAD_WIDTH_INITの96mm)では、一定区間の旋回半径は約66mm、張り出しは約80mm(設計メモ §3)
 #define SLALOM_INNER_RATIO_INIT 0.2
-#define SLALOM_OUTER_GAIN_INIT 0.2
+#define SLALOM_OUTER_GAIN_INIT 0.25
 #define SLALOM_RAMP_LEN_INIT 30.0
 
 // slalomCell()の旋回前の直進に足す距離[mm]。正にすると曲がり始める位置が前へ出る。旋回が区画境界より
@@ -156,23 +156,23 @@
 // ---- 最短・最速のセット ----
 
 // 最短(モード4・5の往路)と最速(モード8)で使う半区画の加減速度とスラロームの値(設計メモ §12)。
-// 初期値は探索のセットと同じ。直進区間の最高速度はMAX_SPEED_INIT・MAX_SPEED_FASTER_INIT、
+// 旋回の速度と形のほかは探索のセットと同じ。直進区間の最高速度はMAX_SPEED_INIT・MAX_SPEED_FASTER_INIT、
 // 最短の直進区間の加速度はFAST_ACCEL_INIT
-// 最短
+// 最短。張り出しは約88mm
 #define SEARCH_ACCEL_FAST_INIT SEARCH_ACCEL_INIT
-#define SLALOM_SPEED_FAST_INIT SLALOM_SPEED_INIT
-#define SLALOM_INNER_RATIO_FAST_INIT SLALOM_INNER_RATIO_INIT
-#define SLALOM_OUTER_GAIN_FAST_INIT SLALOM_OUTER_GAIN_INIT
+#define SLALOM_SPEED_FAST_INIT 700
+#define SLALOM_INNER_RATIO_FAST_INIT 0.3
+#define SLALOM_OUTER_GAIN_FAST_INIT 0.4
 #define SLALOM_RAMP_LEN_FAST_INIT SLALOM_RAMP_LEN_INIT
 #define SLALOM_TREAD_WIDTH_FAST_INIT SLALOM_TREAD_WIDTH_INIT
 #define SLALOM_ENTRY_EXTRA_FAST_INIT SLALOM_ENTRY_EXTRA_INIT
 #define SLALOM_EXIT_EXTRA_FAST_INIT SLALOM_EXIT_EXTRA_INIT
-// 最速
+// 最速。張り出しは約90.4mmで、HALF_SECTIONの90mmをわずかに超える
 #define SEARCH_ACCEL_FASTER_INIT SEARCH_ACCEL_INIT
 #define FAST_ACCEL_FASTER_INIT FAST_ACCEL_INIT
-#define SLALOM_SPEED_FASTER_INIT SLALOM_SPEED_INIT
-#define SLALOM_INNER_RATIO_FASTER_INIT SLALOM_INNER_RATIO_INIT
-#define SLALOM_OUTER_GAIN_FASTER_INIT SLALOM_OUTER_GAIN_INIT
+#define SLALOM_SPEED_FASTER_INIT 700
+#define SLALOM_INNER_RATIO_FASTER_INIT 0.35
+#define SLALOM_OUTER_GAIN_FASTER_INIT 0.5
 #define SLALOM_RAMP_LEN_FASTER_INIT SLALOM_RAMP_LEN_INIT
 #define SLALOM_TREAD_WIDTH_FASTER_INIT SLALOM_TREAD_WIDTH_INIT
 #define SLALOM_ENTRY_EXTRA_FASTER_INIT SLALOM_ENTRY_EXTRA_INIT
