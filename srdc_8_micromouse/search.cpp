@@ -17,12 +17,12 @@
 SEARCH g_search;
 
 // 区画境界から区画中心で止まり、dirへtimes回(90度ずつ)回って、次の区画境界まで進む(モード1)
-static void lefthandTurn(t_local_direction dir, int times)
+static void lefthandTurn(t_local_direction dir, int times, int speed)
 {
-  g_run.decelerate(HALF_SECTION, g_run.search_speed, true);
+  g_run.decelerate(HALF_SECTION, speed, true);
   g_run.rotate(dir, times);
   for (int i = 0; i < times; i++) g_map.nextDir(dir);
-  g_run.accelerate(HALF_SECTION, g_run.search_speed);
+  g_run.accelerate(HALF_SECTION, speed);
   g_map.axisUpdate();
 }
 
@@ -50,11 +50,11 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
     }
 
     if (!wall_l) {
-      lefthandTurn(left, 1);  // 左が開いている → 左折して1区画進む
+      lefthandTurn(left, 1, cruise_speed);  // 左が開いている → 左折して1区画進む
     } else if (!wall_f) {
       // 前が開いている → 直進して1区画進む。前壁を見落としていたら区画中心で止まり、
       // 右か後ろへ向きを変える(設計メモ §15)
-      if (!straightGuarded(g_run.search_speed)) {
+      if (!straightGuarded(cruise_speed)) {
         g_map.axisUpdate();
         continue;
       }
@@ -68,12 +68,12 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
         g_map.nextDir(right);
         g_map.nextDir(right);
       }
-      g_run.accelerate(HALF_SECTION, g_run.search_speed);
+      g_run.accelerate(HALF_SECTION, cruise_speed);
       g_map.axisUpdate();
     } else if (!wall_r) {
-      lefthandTurn(right, 1);  // 右が開いている → 右折して1区画進む
+      lefthandTurn(right, 1, cruise_speed);  // 右が開いている → 右折して1区画進む
     } else {
-      lefthandTurn(right, 2);  // 行き止まり → その場で180度旋回し、来た区画へ戻る
+      lefthandTurn(right, 2, cruise_speed);  // 行き止まり → その場で180度旋回し、来た区画へ戻る
     }
   }
 
