@@ -35,7 +35,7 @@ typedef enum { RUN_SET_SEARCH = 0, RUN_SET_FAST, RUN_SET_FASTER, RUN_SET_NUM } t
 // セットごとに持つ値。runSetSelect()でRUNの同じ名前の変数へ写して使う(設計メモ §12)
 typedef struct
 {
-  short speed;  // 探索は巡航の上限(search_speed)、最短・最速は直進区間の最高速度(max_speed)[mm/s]
+  short speed;  // 探索は速度の上限(search_speed)、最短・最速は直進区間の最高速度(max_speed)[mm/s]
   float accel;  // 半区画の加減速度(search_accel)[m/s^2]
   float straight_accel;  // 直進区間の加速度(fast_accel)[m/s^2]。探索のセットでは使わない
   short slalom_speed;
@@ -83,6 +83,7 @@ public:
   short edge_pos_l;
   // accelerate()で走り出してから、片壁の壁制御で壁から離れる向きの補正だけを使う距離[mm]。0なら制限しない(設計メモ §18)
   short accel_wall_hold;
+  short stop_wait_ms;  // stop()で機体が止まるまで待つ時間[ms]
   // 減速中に前センサの値がfront_stop_th(ベース値)に届いた所を、止まる位置のfront_stop_remain[mm]手前とみなす。
   // front_stop_thが0なら合わせない(設計メモ §19)
   short front_stop_th;
@@ -126,8 +127,7 @@ public:
   // 計算したslalom_offsetをlabel(セット名)を付けてシリアルへ出す
   void slalomParamUpdate(const char * label = nullptr);
   // セットの値を今の値へ写し、slalomParamUpdate()を呼ぶ。範囲外で初期値に戻した形の値と
-  // slalom_offsetはセットへ書き戻す(設計メモ §12)。printがtrueならslalom_offsetを表示する
-  // (パラメータを反映したparamApply()だけで使う。モードの開始ごとには出さない)
+  // slalom_offsetはセットへ書き戻す(設計メモ §12)。printがtrueならslalom_offsetを表示する(paramApply()で使う)
   void runSetSelect(t_run_set_id id, bool print = false);
   // スラロームで使うトレッド幅[mm]。slalom_tread_widthが0ならtread_width
   double slalomTread(void) const
@@ -135,12 +135,10 @@ public:
     return (slalom_tread_width > 0.0f) ? slalom_tread_width : tread_width;
   }
   void uTurn(t_local_direction dir);
-  // 前センサの値がthを超えたら区画境界に着いたとみなすoneStep()。max_lenは距離の上限。
-  // debug_log=trueでログを出し、スイッチで中断できる(中断したらtrue、設計メモ §4)
-  // extend_lenを渡すと、max_lenを走り切った時点で前壁が見えていれば(前センサの値がth_wallを超えていれば)、
-  // thを超えるまで最大extend_len[mm]延長する(設計メモ §4)
-  // edge_originはoneStep()と同じ。debug_log=trueなら、壁切れを見つけた位置もログに出す(設計メモ §17)
-  // th_min_len[mm]を走るまでは、前センサの値がthを超えても終えない(設計メモ §18)
+  // 前センサの値がthを超えたら区画境界に着いたとみなすoneStep()。max_lenは距離の上限で、走り切った
+  // 時点で前壁が見えていれば(値がth_wallを超えていれば)最大extend_len[mm]延ばす(設計メモ §4)。
+  // th_min_len[mm]を走るまではthで終えない(設計メモ §18)。edge_originはoneStep()と同じ(設計メモ §17)。
+  // debug_log=trueならログを出し、スイッチで中断できる(中断したらtrue)
   bool oneStepDynamic(
     int max_len, int init_speed, int th, bool debug_log = false, int extend_len = 0,
     int edge_origin = EDGE_ORIGIN_OFF, int th_min_len = 0);

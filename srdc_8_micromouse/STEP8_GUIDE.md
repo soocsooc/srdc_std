@@ -94,9 +94,9 @@ ESP32-DevKitC-32E（無印 ESP32）とモータドライバ EIC4311（SLA7078 �
 
 | 番号 | 関数 | 動作 |
 | --- | --- | --- |
-| 1 | `SEARCH::lefthandGetWall()` | 左手法で走りながら壁を記録する。ゴールに着くかスイッチを押すと止まり、迷路情報を保存。巡航速度は `stoppableSpeed(HALF_SECTION)` |
-| 2 | `SEARCH::adachiDynamic()` | 足立法でゴールまで探索 → 180° 回転 → ゴールアピール → スタートへ探索しながら戻る → 迷路情報を保存。前壁が見えたら区画境界とみなす `oneStepDynamic()` で進む（[設計メモ §4](DESIGN_NOTES.md)）。直進の前半で前壁の見落としを見張る（[設計メモ §15](DESIGN_NOTES.md)）。巡航速度は `stoppableSpeed(HALF_SECTION)` |
-| 3 | `SEARCH::adachiSlalomDynamic()` | モード 2 の 90° 旋回を `slalomCell()` にしたもの。到達判定と側壁にモード 3 専用のしきい値を使う（[設計メモ §4・§5](DESIGN_NOTES.md)）。巡航速度は `stoppableSpeed(HALF_SECTION)` |
+| 1 | `SEARCH::lefthandGetWall()` | 左手法で走りながら壁を記録する。ゴールに着くかスイッチを押すと止まり、迷路情報を保存。区画を走る速度は `stoppableSpeed(HALF_SECTION)` |
+| 2 | `SEARCH::adachiDynamic()` | 足立法でゴールまで探索 → 180° 回転 → ゴールアピール → スタートへ探索しながら戻る → 迷路情報を保存。前壁が見えたら区画境界とみなす `oneStepDynamic()` で進む（[設計メモ §4](DESIGN_NOTES.md)）。前壁を見落としていたら、直進の前半で気付いて区画中心で止まる（[設計メモ §15](DESIGN_NOTES.md)）。区画を走る速度は `stoppableSpeed(HALF_SECTION)` |
+| 3 | `SEARCH::adachiSlalomDynamic()` | モード 2 の 90° 旋回を `slalomCell()` にしたもの。到達判定と側壁にモード 3 専用のしきい値を使う（[設計メモ §4・§5](DESIGN_NOTES.md)）。区画を走る速度は `stoppableSpeed(HALF_SECTION)` |
 | 4 | `FAST::run()` | 保存した迷路情報で走行時間が最短の経路をゴールへ走る。復路はモード 2 の走り方で探索しながら戻り、迷路情報を保存 |
 | 5 | `FAST::runSlalom()` | モード 4 の 90° 旋回を `slalomCell()` にしたもの。復路はモード 3 の走り方で探索 |
 | 6 | `mapErase()` | Flash の迷路情報を消去する。モータは動かさない。完了すると確認音が鳴る |
@@ -212,8 +212,8 @@ mapWrite()
 
 | 関数 | 動作 |
 | --- | --- |
-| `accelerate(len, finish)` | `MIN_SPEED` から `finish` まで加速して `len` 進み、等速のまま終える |
-| `straight(len, init, max, finish)` | 加速し、残りの距離が制動距離を切ったら減速する。`finish` が `MIN_SPEED` なら止まり、それ以外は等速のまま終える。壁の PD 制御あり |
+| `accelerate(len, finish)` | `MIN_SPEED` から `finish` まで加速して `len` 進み、等速のまま終える。`finish` に届かなければ届いた速度で終える（[設計メモ §2](DESIGN_NOTES.md)） |
+| `straight(len, init, max, finish)` | 加速し、残りの距離が制動距離を切ったら減速する。`finish` が `MIN_SPEED` なら止まり、それ以外は等速のまま終える。`finish` が `init` より速ければ `finish` まで加速する。壁の PD 制御あり |
 | `oneStep(len, init)` | 加減速なしで `len` 進む |
 | `decelerate(len, init)` | 減速して止まる |
 | `oneStepDynamic(max_len, init, th, debug_log)` | 等速で進み、前センサの値が `th` を超えるか `max_len` に達したら、等速のまま終える（[設計メモ §4](DESIGN_NOTES.md)） |
@@ -223,7 +223,7 @@ mapWrite()
 | `startAccelerate(len, finish, align)` | 後ろ壁に当てて区画の中心に合わせてから加速する（[設計メモ §6](DESIGN_NOTES.md)） |
 | `stoppableSpeed(len)` | `len` で止まり切れる速度（[設計メモ §11](DESIGN_NOTES.md)） |
 | `stay(speed)` | 等速のまま、パルスカウンタをクリアする。迷路の判断をしている間もタイヤを止めずに転がし続けるために使う |
-| `stop()` | パルスの出力を止め、300ms 待つ |
+| `stop()` | パルスの出力を止め、`stop_wait_ms`（初期値 100ms）待つ |
 
 - 距離はパルス数で測ります。`pulse = tire_diameter × π / PULSE_PER_REV`（[設計メモ §1](DESIGN_NOTES.md)）
 - `straight()`・`oneStep()`・`decelerate()` は開始時にパルスカウンタをクリアしません（[設計メモ §2](DESIGN_NOTES.md)）
@@ -349,7 +349,7 @@ t_ms,speed,speed_l,speed_r,sen_f,sen_r,sen_l,x,y,dir,wall_ctrl,turn,ctrl_r,ctrl_
 
 ### 走行パラメータのセット
 
-速度・加速度・スラロームの値は探索・最短・最速の 3 つのセットに分けて持ちます（[設計メモ §12](DESIGN_NOTES.md)）。モード 1〜3 と、モード 4・5 の復路は探索、モード 4・5 の往路は最短、モード 8 は最速のセットで走ります。調整モードは `adjust_set` で選んだセットで走ります。
+速度・加速度・スラロームの値は探索・最短・最速の 3 つのセットに分けて持ちます（[設計メモ §12](DESIGN_NOTES.md)）。モード 1〜3 と、モード 4・5 の復路は探索、モード 4・5 の往路は最短、モード 8 は最速のセットで走ります。調整モードは `adjust_set` で選んだセットで走ります。調整モード 3・7 のスラロームの間の直進は、最短・最速のセットでは `max_speed` と `fast_accel` で走ります。
 
 | 項目 | 探索 | 最短 | 最速 |
 | --- | --- | --- | --- |
@@ -378,7 +378,7 @@ Web サーバをビルドに入れるのは、`USE_WEB` が 1 のときだけで
   - `FRONT Approach Threshold`／`FRONT Approach Threshold(Slalom)`：モード 2・3 の到達しきい値（前センサの値と比べる）
   - `SIDE Threshold(Slalom)`：モード 3 の側壁しきい値
   - `Run Parameter Set`：走行パラメータのセット（§9）。行が項目（`Speed`・`Accel`・`Straight accel`・スラロームの 7 項目）、列が `Search`（探索）・`Fast`（最短）・`Faster`（最速）です。最後の行はセットごとに計算した `Slalom offset`（表示のみ）です
-  - `Common Run Parameter`：セットに分けない値。`Turn accel`・`Adjust set`（調整モードで使うセット）と、U ターンの `Uturn back len`・`Wall return len`・`Uturn speed`、壁切れ補正の `Edge pos(R / L)`（[設計メモ §17](DESIGN_NOTES.md)）、走り出しの壁制御の `Accel wall hold`（[設計メモ §18](DESIGN_NOTES.md)）、前壁で止める距離の `Front stop(th / remain)`（[設計メモ §19](DESIGN_NOTES.md)）
+  - `Common Run Parameter`：セットに分けない値。`Turn accel`・`Adjust set`（調整モードで使うセット）と、U ターンの `Uturn back len`・`Wall return len`・`Uturn speed`、壁切れ補正の `Edge pos(R / L)`（[設計メモ §17](DESIGN_NOTES.md)）、走り出しの壁制御の `Accel wall hold`（[設計メモ §18](DESIGN_NOTES.md)）、前壁で止める距離の `Front stop(th / remain)`（[設計メモ §19](DESIGN_NOTES.md)）、`stop()` の待ち時間の `Stop wait`
   - `GOAL Parameter`：迷路の大きさ（`MAZE SIZE`）とゴールの対角 2 座標（`AXIS`／`AXIS2`）。迷路の大きさを変えて保存すると迷路情報を消去します
 - 迷路図（`Maze Map`）、走行モード・調整モードの一覧、各パラメータの効果の目安も表示します
 - センサ値の表示には、リクエストごとに直近 5 個のメディアンを使います。Wi-Fi の影響で残る大きめの外れ値を表示から除くためで、制御に使う値は変えていません
@@ -444,14 +444,14 @@ Web ページの最下部にも同じ内容を表示しています。
 | マクロ | 値 | 意味 |
 | --- | --- | --- |
 | `TIRE_DIAMETER_INIT` | 51.66 | タイヤ径 [mm] |
-| `TREAD_WIDTH_INIT` | 100 | トレッド幅 [mm] |
+| `TREAD_WIDTH_INIT` | 101 | トレッド幅 [mm] |
 | `PULSE_PER_REV` | 400 | モータ 1 回転あたりのパルス数 |
-| `REF_SEN_R_INIT`／`REF_SEN_L_INIT` | 523／430 | 横センサの目標値 |
-| `TH_SEN_R_INIT`／`TH_SEN_L_INIT` | 204／268 | 横センサの壁ありなしのしきい値 |
-| `TH_SEN_F_INIT` | 90 | 前センサの壁ありなしのしきい値（301 と 27 の相乗平均） |
-| `SEN_F_WALL_INIT`／`SEN_F_NOWALL_INIT` | 301／27 | 調整モード 10 の測定値（記録用） |
-| `TH_SEN_F_APPROACH_INIT` | 285 | モード 2 の到達しきい値（前センサの値） |
-| `TH_SEN_F_APPROACH_SLALOM_INIT` | 300 | モード 3 の到達しきい値（前センサの値） |
+| `REF_SEN_R_INIT`／`REF_SEN_L_INIT` | 603／174 | 横センサの目標値 |
+| `TH_SEN_R_INIT`／`TH_SEN_L_INIT` | 130／54 | 横センサの壁ありなしのしきい値 |
+| `TH_SEN_F_INIT` | 108 | 前センサの壁ありなしのしきい値（305 と 38 の相乗平均） |
+| `SEN_F_WALL_INIT`／`SEN_F_NOWALL_INIT` | 305／38 | 調整モード 10 の測定値（記録用） |
+| `TH_SEN_F_APPROACH_INIT` | 290 | モード 2 の到達しきい値（前センサの値） |
+| `TH_SEN_F_APPROACH_SLALOM_INIT` | 305 | モード 3 の到達しきい値（前センサの値） |
 | `FRONT_APPROACH_PCT`／`FRONT_APPROACH_SLALOM_PCT` | 70／75 | 調整モード 10 で、壁ありの値に掛けて到達しきい値にする比率 [%] |
 | `FRONT_STOP_TH_INIT`／`FRONT_STOP_REMAIN_INIT` | 480／50 | 減速中に前センサの値が `front_stop_th` に届いた所を、止まる位置の `front_stop_remain` [mm] 手前とみなす。`front_stop_th` が 0 なら使わない（[設計メモ §19](DESIGN_NOTES.md)） |
 | `ACCEL_WALL_HOLD_INIT` | 40 | 走り出してから、片壁の壁制御で壁から離れる向きの補正だけを使う距離 [mm]。0 なら制限しない（[設計メモ §18](DESIGN_NOTES.md)） |
@@ -464,17 +464,20 @@ Web ページの最下部にも同じ内容を表示しています。
 | `CON_WALL_KD_INIT` | 0.0 | 壁の PD 制御の微分ゲイン（0 なら P 制御と同じ） |
 | `SEARCH_ACCEL_INIT` | 1.0 | 探索のセットの半区画の加減速度 [m/s²] |
 | `TURN_ACCEL_INIT` | 1.0 | `rotate()` の加速度 [m/s²] |
+| `STOP_WAIT_MS_INIT` | 100 | `stop()` で機体が止まるまで待つ時間 [ms]（0〜1000）。超信地旋回の前後などで止まるたびに待つ |
 | `FAST_ACCEL_INIT` | 2.5 | 最短のセットの直進区間の加速度 [m/s²] |
 | `SEARCH_SPEED_INIT` | 400 | 探索速度 [mm/s] |
 | `MAX_SPEED_INIT` | 1000 | 最短走行の最高速度 [mm/s] |
 | `MAX_SPEED_FASTER_INIT` | 1500 | モード 8 の最短走行の最高速度 [mm/s] |
 | `SLALOM_SPEED_INIT` | 550 | スラローム旋回中の速度 [mm/s] |
-| `SLALOM_INNER_RATIO_INIT`／`SLALOM_OUTER_GAIN_INIT`／`SLALOM_RAMP_LEN_INIT` | 0.2／0.2／30 | スラロームの形（`SLALOM_TREAD_WIDTH_INIT` の 96mm で張り出しは約 82mm） |
+| `SLALOM_INNER_RATIO_INIT`／`SLALOM_OUTER_GAIN_INIT`／`SLALOM_RAMP_LEN_INIT` | 0.2／0.25／30 | スラロームの形（`SLALOM_TREAD_WIDTH_INIT` の 96mm で張り出しは約 80mm） |
 | `SLALOM_TREAD_WIDTH_INIT` | 96（実機で合わせた値） | スラロームの旋回角に使うトレッド幅 [mm]。0 なら `tread_w` と同じ値を使う |
 | `SLALOM_ENTRY_EXTRA_INIT` | 0 | `slalomCell()` の旋回前の直進に足す距離 [mm]（−20〜30） |
 | `SLALOM_EXIT_EXTRA_INIT` | 0 | `slalomCell()` の旋回後の直進に足す距離 [mm]（−20〜30） |
-| `SEARCH_ACCEL_FAST_INIT`・`SLALOM_*_FAST_INIT` | 探索のセットと同じ | 最短のセットの半区画の加減速度とスラロームの値 |
-| `SEARCH_ACCEL_FASTER_INIT`・`FAST_ACCEL_FASTER_INIT`・`SLALOM_*_FASTER_INIT` | 探索のセット（`FAST_ACCEL_FASTER_INIT` は `FAST_ACCEL_INIT`）と同じ | 最速のセットの値 |
+| `SLALOM_SPEED_FAST_INIT`／`SLALOM_INNER_RATIO_FAST_INIT`／`SLALOM_OUTER_GAIN_FAST_INIT` | 700／0.3／0.4 | 最短のセットのスラロームの速度と形（張り出しは約 88mm） |
+| `SEARCH_ACCEL_FAST_INIT`・ほかの `SLALOM_*_FAST_INIT` | 探索のセットと同じ | 最短のセットの半区画の加減速度とスラロームの値 |
+| `SLALOM_SPEED_FASTER_INIT`／`SLALOM_INNER_RATIO_FASTER_INIT`／`SLALOM_OUTER_GAIN_FASTER_INIT` | 700／0.35／0.5 | 最速のセットのスラロームの速度と形（張り出しは約 90.4mm で、90mm をわずかに超える） |
+| `SEARCH_ACCEL_FASTER_INIT`・`FAST_ACCEL_FASTER_INIT`・ほかの `SLALOM_*_FASTER_INIT` | 探索のセット（`FAST_ACCEL_FASTER_INIT` は `FAST_ACCEL_INIT`）と同じ | 最速のセットの値 |
 | `ADJUST_SET_INIT` | 0 | 調整モードで使うセット（0：探索、1：最短、2：最速） |
 | `UTURN_BACK_LEN_INIT`／`WALL_RETURN_LEN_INIT`／`UTURN_SPEED_INIT` | 60／40／100 | 壁に当てるバックの距離・戻る前進の距離 [mm]・速度 [mm/s] |
 | `EDGE_POS_R_INIT`／`EDGE_POS_L_INIT` | 0／0 | 横壁が切れたと判定する区画境界からの位置 [mm]。0 なら壁切れ補正をしない |

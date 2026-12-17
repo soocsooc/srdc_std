@@ -106,6 +106,7 @@ static const t_param_entry param_table[] = {
   {"edge_pos_r", PARAM_SHORT, &g_run.edge_pos_r, EDGE_POS_R_INIT, 0, SECTION - 1},
   {"edge_pos_l", PARAM_SHORT, &g_run.edge_pos_l, EDGE_POS_L_INIT, 0, SECTION - 1},
   {"accel_wall_hold", PARAM_SHORT, &g_run.accel_wall_hold, ACCEL_WALL_HOLD_INIT, 0, HALF_SECTION},
+  {"stop_wait_ms", PARAM_SHORT, &g_run.stop_wait_ms, STOP_WAIT_MS_INIT, 0, 1000},
   {"front_stop_th", PARAM_SHORT, &g_run.front_stop_th, FRONT_STOP_TH_INIT, 0, 4095},
   {"front_stop_remain", PARAM_SHORT, &g_run.front_stop_remain, FRONT_STOP_REMAIN_INIT, 1,
    HALF_SECTION},

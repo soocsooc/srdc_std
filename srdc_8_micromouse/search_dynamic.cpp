@@ -88,7 +88,7 @@ static bool searchStart(char gx, char gy, char gx2, char gy2, int cruise_speed)
 void SEARCH::adachiDynamic(char gx, char gy, char gx2, char gy2)
 {
   t_global_direction glob_nextdir;
-  const int cruise_speed = g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる巡航速度
+  const int cruise_speed = g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる速度
 
   if (!searchStart(gx, gy, gx2, gy2, cruise_speed)) return;
 
@@ -112,7 +112,7 @@ void SEARCH::adachiDynamic(char gx, char gy, char gx2, char gy2)
       faceDir(local_dir);
       g_run.accelerate(HALF_SECTION, cruise_speed);
     } else if (straightGuarded(cruise_speed, g_sensor.th_approach)) {
-      // 前半は前壁の見落としを見張り、後半は前センサで区画境界を判定する(設計メモ §15・§18)。
+      // 前半で前壁の見落としを調べ、後半は前センサで区画境界を判定する(設計メモ §15・§18)。
       // 見落としていたら区画中心で止まっているので、前壁を記録し直して向きを選び直す
       g_map.wallSet(true, wall_r, wall_l);
       ledWallShow(wall_l, true, wall_r);
@@ -146,7 +146,7 @@ void SEARCH::adachiDynamic(char gx, char gy, char gx2, char gy2)
 void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
 {
   t_global_direction glob_nextdir;
-  const int cruise_speed = g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる巡航速度
+  const int cruise_speed = g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる速度
 
   if (!searchStart(gx, gy, gx2, gy2, cruise_speed)) return;
 

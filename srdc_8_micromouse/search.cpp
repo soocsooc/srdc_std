@@ -17,12 +17,12 @@
 SEARCH g_search;
 
 // 区画境界から区画中心で止まり、dirへtimes回(90度ずつ)回って、次の区画境界まで進む(モード1)
-static void lefthandTurn(t_local_direction dir, int times)
+static void lefthandTurn(t_local_direction dir, int times, int speed)
 {
-  g_run.decelerate(HALF_SECTION, g_run.search_speed, true);
+  g_run.decelerate(HALF_SECTION, speed, true);
   g_run.rotate(dir, times);
   for (int i = 0; i < times; i++) g_map.nextDir(dir);
-  g_run.accelerate(HALF_SECTION, g_run.search_speed);
+  g_run.accelerate(HALF_SECTION, speed);
   g_map.axisUpdate();
 }
 
@@ -30,7 +30,7 @@ static void lefthandTurn(t_local_direction dir, int times)
 // myposは呼び出し前にg_map.positionInit()で初期化しておくこと
 void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
 {
-  const int cruise_speed = g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる巡航速度
+  const int cruise_speed = g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる速度
 
   // スタート区画から北へ半区画進み、最初の区画に入る
   g_run.startAccelerate(HALF_SECTION, cruise_speed);
@@ -50,11 +50,11 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
     }
 
     if (!wall_l) {
-      lefthandTurn(left, 1);  // 左が開いている → 左折して1区画進む
+      lefthandTurn(left, 1, cruise_speed);  // 左が開いている → 左折して1区画進む
     } else if (!wall_f) {
       // 前が開いている → 直進して1区画進む。前壁を見落としていたら区画中心で止まり、
       // 右か後ろへ向きを変える(設計メモ §15)
-      if (!straightGuarded(g_run.search_speed)) {
+      if (!straightGuarded(cruise_speed)) {
         g_map.axisUpdate();
         continue;
       }
@@ -68,12 +68,12 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
         g_map.nextDir(right);
         g_map.nextDir(right);
       }
-      g_run.accelerate(HALF_SECTION, g_run.search_speed);
+      g_run.accelerate(HALF_SECTION, cruise_speed);
       g_map.axisUpdate();
     } else if (!wall_r) {
-      lefthandTurn(right, 1);  // 右が開いている → 右折して1区画進む
+      lefthandTurn(right, 1, cruise_speed);  // 右が開いている → 右折して1区画進む
     } else {
-      lefthandTurn(right, 2);  // 行き止まり → その場で180度旋回し、来た区画へ戻る
+      lefthandTurn(right, 2, cruise_speed);  // 行き止まり → その場で180度旋回し、来た区画へ戻る
     }
   }
 
@@ -82,9 +82,9 @@ void SEARCH::lefthandGetWall(char gx, char gy, char gx2, char gy2)
   switchGet();  // スイッチで終えたときは、離されるのを待つ
 }
 
-// 区画境界から1区画直進する。前半(区画中心まで)は前センサを見張り、th_f_guardを超えたら
-// 区画境界で前壁を見落としたとみなして区画中心で止まり、trueを返す。超えなければ次の区画境界まで
-// 進んでfalseを返す(設計メモ §15)
+// 区画境界から1区画直進する。前半(区画中心まで)に前センサの値がth_f_guardを超えたら、区画境界で
+// 前壁を見落としたとみなして区画中心で止まり、trueを返す。超えなければ次の区画境界まで進んで
+// falseを返す(設計メモ §15)
 bool SEARCH::straightGuarded(int speed, int th_second)
 {
   // 前半は区画境界から、後半は区画中心から走るので、壁切れ補正にはその位置を渡す(設計メモ §17)

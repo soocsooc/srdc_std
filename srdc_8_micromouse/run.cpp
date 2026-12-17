@@ -211,11 +211,13 @@ void RUN::stop(void)
 {
   stepperStop();
   if (aborted) return;  // 強制終了の後は、残りの走行関数をすぐ終える
-  delay(STOP_WAIT_MS);
+  delay(stop_wait_ms);
 }
 
 // init_speedからmax_spまで加速して直進し、残りの距離が制動距離を切ったらfinish_speedまで減速する。
-// finish_speedがMIN_SPEEDなら止まり、それ以外は等速のまま終える。accが0ならsearch_accelで加減速する
+// finish_speedがMIN_SPEEDなら止まり、それ以外は等速のまま終える。accが0ならsearch_accelで加減速する。
+// finish_speedがinit_speedより速いときは、accでfinish_speedまで上げる。距離が足りず届かなければ、
+// 届いた速度のまま終える(設計メモ §2)
 void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float acc)
 {
   int obj_step;
@@ -223,7 +225,7 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
 
   // 走行パラメータを設定してから割り込み制御を開始
   controlInterruptStop();
-  upper_speed_limit = (double)max_sp;
+  upper_speed_limit = (double)max(max_sp, finish_speed);
   accel = (double)acc;
 
   if (init_speed < MIN_SPEED) {
@@ -234,7 +236,8 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
   if (finish_speed < MIN_SPEED) {
     finish_speed = MIN_SPEED;
   }
-  lower_speed_limit = (double)finish_speed;
+  // 下限をfinish_speedにすると、始めの速度より速いときに一気に上がるので、遅い方にする
+  lower_speed_limit = min((double)speed, (double)finish_speed);
 
   con_wall.enable = true;
   speedSet(speed, speed);
@@ -249,12 +252,16 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
     if (
       // 残り距離で減速開始位置を判定
       (int)(len - step_lr_len) <
-      (int)(((speed * speed) - (lower_speed_limit * lower_speed_limit)) / (2.0 * 1000.0 * accel))) {
+      (int)(((speed * speed) - ((double)finish_speed * finish_speed)) / (2.0 * 1000.0 * acc))) {
       break;
     }
   }
 
-  accel = -1.0 * acc;
+  // finish_speedに届いていなければ、残りも加速を続ける
+  if (speed >= finish_speed) {
+    lower_speed_limit = (double)finish_speed;
+    accel = -1.0 * acc;
+  }
 
   while (1) {
     stepGet();
@@ -269,7 +276,7 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
   if (finish_speed == MIN_SPEED) {
     stop();
   } else {
-    stay(finish_speed);
+    stay(min((double)speed, (double)finish_speed));
   }
 }
 
@@ -303,7 +310,8 @@ void RUN::accelerate(int len, int finish_speed)
   }
 
   wall_hold = false;
-  stay(finish_speed);
+  // 距離が足りずfinish_speedに届かなければ、届いた速度のまま次の動作へつなぐ(設計メモ §2)
+  stay(min((double)speed, (double)finish_speed));
 }
 
 // 指定速度で一定距離を直進。edge_originを渡すと壁切れ補正をする(設計メモ §17)
@@ -593,8 +601,8 @@ double RUN::slalomLength(double obj_th)
   return hi;
 }
 
-// 停止せず外輪の増速と内輪の減速で指定角度[度]曲がる。軌跡は速度によらず、並進速度は
-// slalom_speedまで下げて次の動作へつなげる。詳細は設計メモ §3参照
+// 停止せず外輪の増速と内輪の減速で指定角度[度]曲がる。軌跡は速度によらない。並進速度は
+// slalom_speedより速ければslalom_speedまで下げ、そのまま次の動作へつなげる(設計メモ §3)
 void RUN::slalom(t_local_direction dir, float angle)
 {
   const double obj_th = (double)angle * PI / 180.0;
