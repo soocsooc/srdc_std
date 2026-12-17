@@ -94,11 +94,11 @@
 // どれも実機で合わせた値(sen_f_wallが421のときの到達しきい値352・430、front_stop_th 750、slalom_front_thの探索465・
 // 最短368)を、sen_f_wallとの比にしたもの。センサの感度が変わっても値は比例して変わるとみなす。
 // front_stop_thとslalom_front_thは、0(使わない)にしてあれば0のままにする
-#define FRONT_APPROACH_PML 836             // th_sen_f_approach(モード2)
-#define FRONT_APPROACH_SLALOM_PML 1021     // th_sen_f_approach_slalom(モード3の1区画の直進)
-#define FRONT_STOP_TH_PML 1781             // front_stop_th
-#define SLALOM_FRONT_TH_PML 1105           // slalom_front_th(探索)
-#define SLALOM_FRONT_TH_FAST_PML 874       // slalom_front_th_fast(最短)
+#define FRONT_APPROACH_PML 836          // th_sen_f_approach(モード2)
+#define FRONT_APPROACH_SLALOM_PML 1021  // th_sen_f_approach_slalom(モード3の1区画の直進)
+#define FRONT_STOP_TH_PML 1781          // front_stop_th
+#define SLALOM_FRONT_TH_PML 1105        // slalom_front_th(探索)
+#define SLALOM_FRONT_TH_FAST_PML 874    // slalom_front_th_fast(最短)
 #define SLALOM_FRONT_TH_FASTER_PML SLALOM_FRONT_TH_FAST_PML  // slalom_front_th_faster(最速)
 
 // モード3の横壁の閾値(th_sen_r/l_slalom)の初期値はTH_SEN_R/L_INITと同じ(設計メモ §5)
@@ -166,16 +166,15 @@
 
 // スラロームの前に、前壁が見えていて前センサの値がこのしきい値(ベース値。sen_ratioを掛けて使う)に届いていなければ、
 // 届くまで進んでから曲がる(slalomFrontAlign()、設計メモ §4・§11)。前センサの値は平滑化で遅れて出るので、
-// 速いセットほど低い値が合う。実機のモード3(400mm/s)では465でほぼ中心を通った。調整モード8のログ(400mm/s)では
-// 区画境界で約449なので、区画境界の約2mm先で超える。最短(600mm/s)は368で、モード5の往路でほぼ中心を通った。
-// 0なら位置を合わせない
+// 速いセットほど低い値が合う。実機では、探索(モード3、400mm/s)は465、最短(モード5、600mm/s)は368で、
+// 旋回の出口でほぼ中心を通った。調整モード10で前壁ありの値から決まる(SLALOM_FRONT_TH_PMLなど)。0なら位置を合わせない
 #define SLALOM_FRONT_TH_INIT 465
 
 // ---- 最短・最速のセット ----
 
 // 最短(モード4・5の往路)と最速(モード8)で使う半区画の加減速度とスラロームの値(設計メモ §12)。
-// 旋回の速度・形・トレッド幅のほかは探索のセットと同じ。直進区間の最高速度はMAX_SPEED_INIT・MAX_SPEED_FASTER_INIT、
-// 最短の直進区間の加速度はFAST_ACCEL_INIT
+// 半区画の加減速度と、ここで書いていないスラロームの値は探索のセットと同じ。直進区間の最高速度はMAX_SPEED_INIT・
+// MAX_SPEED_FASTER_INIT、最短の直進区間の加速度はFAST_ACCEL_INIT
 // 最短。張り出しは約83mm
 #define SEARCH_ACCEL_FAST_INIT SEARCH_ACCEL_INIT
 #define SLALOM_SPEED_FAST_INIT 600
@@ -261,10 +260,9 @@
 
 // 前壁で止まる距離を合わせる(設計メモ §19)。減速中に前センサの値がfront_stop_th(ベース値。sen_ratioを掛けて使う)に
 // 届いた所を、止まる位置のfront_stop_remain[mm]手前とみなす。値は止まる直前に1190前後で頭打ちになるので、
-// 値が単調に増える範囲の値を使う。実機のモード2のログ(探索の速度・加速度1.0)では、合わせないときに790を
-// 超えるのは止まる約38mm手前で、止まる位置が区画中心より手前だった。790・55で区画中心に止まるようになった。
-// 前センサの向きを直した後は、値が約0.95倍になったので750にした。前センサの向きを変えたら走行ログで測り直す。
-// front_stop_thが0なら合わせない
+// 値が単調に増える範囲の値を使う。実機のモード2(探索の速度・加速度1.0)では、750・55で区画中心に止まった。
+// front_stop_thは調整モード10で前壁ありの値から決まる(FRONT_STOP_TH_PML)。前センサの向きを変えたら、
+// 走行ログで止まる位置を確かめる。front_stop_thが0なら合わせない
 #define FRONT_STOP_TH_INIT 750
 #define FRONT_STOP_REMAIN_INIT 55
 // 合わせる距離の上限[mm]。超えたら読み違いとみなして使わない。回転の後のずれは実機で最大約20mmだった

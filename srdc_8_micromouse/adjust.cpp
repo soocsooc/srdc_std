@@ -335,7 +335,7 @@ void ADJUST::sensorCalib(void)
     const float nowall = max((float)b.f_nowall, (float)b.f_wall / 16.0f);
     b.th_f = (short)lroundf(sqrtf((float)b.f_wall * nowall));
   }
-  // 前センサの値から決めるしきい値は、実機で合わせた値の壁ありの値に対する比率で作る(設計メモ §7)。
+  // 前センサのしきい値は、前壁ありの値に、実機で合わせた値から決めた比率を掛けて作る(設計メモ §7)。
   // front_stop_thとslalom_front_thは、0(使わない)にしてあれば0のままにする
   auto permil = [&](int pml) { return (short)(((long)b.f_wall * pml + 500) / 1000); };
   if (got_wall) {
