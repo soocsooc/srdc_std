@@ -215,7 +215,7 @@ mapWrite()
 | `accelerate(len, finish)` | `MIN_SPEED` から `finish` まで加速して `len` 進み、等速のまま終える。`finish` に届かなければ届いた速度で終える（[設計メモ §2](DESIGN_NOTES.md)） |
 | `straight(len, init, max, finish)` | 加速し、残りの距離が制動距離を切ったら減速する。`finish` が `MIN_SPEED` なら止まり、それ以外は等速のまま終える。`finish` が `init` より速ければ `finish` まで加速する。壁の PD 制御あり |
 | `oneStep(len, init)` | 加減速なしで `len` 進む |
-| `decelerate(len, init)` | 減速して止まる |
+| `decelerate(len, init, front_stop)` | 減速して止まる。`front_stop` が true なら、前センサで止まる位置を合わせ、止まる 50mm 手前から横の壁制御を止める（[設計メモ §19](DESIGN_NOTES.md)） |
 | `oneStepDynamic(max_len, init, th, debug_log)` | 等速で進み、前センサの値が `th` を超えるか `max_len` に達したら、等速のまま終える（[設計メモ §4](DESIGN_NOTES.md)） |
 | `rotate(dir, times)` | その場で 90° × `times` 回る。止まった状態から呼び、止まって終わる |
 | `slalom(dir, angle)`／`slalomCell(dir)` | 止まらずに曲がる（[設計メモ §3](DESIGN_NOTES.md)） |

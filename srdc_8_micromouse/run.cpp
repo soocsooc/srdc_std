@@ -355,7 +355,8 @@ void RUN::oneStep(int len, int init_speed, int edge_origin)
 }
 
 // 指定速度から減速して停止。front_stop=trueなら、前センサの値がfront_stop_thに届いた所を
-// 止まる位置のfront_stop_remain[mm]手前とみなして、止まる距離を合わせる(設計メモ §19)
+// 止まる位置のfront_stop_remain[mm]手前とみなして、止まる距離を合わせる。また、残りが
+// FRONT_WALL_CTRL_OFF_LENを切った所で横の壁制御を止める(設計メモ §19)
 void RUN::decelerate(int len, float init_speed, bool front_stop)
 {
   int obj_step;
@@ -380,6 +381,12 @@ void RUN::decelerate(int len, float init_speed, bool front_stop)
     }
   };
 
+  // 横センサが前壁の角や次の区画の壁を読んで壁ありになり、ない壁へ寄せるのを防ぐため、止まる直前は壁制御を止める
+  auto wallCtrlCheck = [&]() {
+    if (!front_stop || !con_wall.enable) return;
+    if ((len_eff - step_lr_len) < FRONT_WALL_CTRL_OFF_LEN) con_wall.enable = false;
+  };
+
   controlInterruptStop();
   accel = search_accel;
   upper_speed_limit = init_speed;
@@ -396,6 +403,7 @@ void RUN::decelerate(int len, float init_speed, bool front_stop)
     speedSet(speed_target_l, speed_target_r);
     if (aborted) break;
     frontStopCheck(false);
+    wallCtrlCheck();
     if (
       // 停止に必要な距離へ入ったら減速を開始
       (int)(len_eff - step_lr_len) <
@@ -411,6 +419,7 @@ void RUN::decelerate(int len, float init_speed, bool front_stop)
     speedSet(speed_target_l, speed_target_r);
     if (aborted) break;
     frontStopCheck(true);
+    wallCtrlCheck();
     if (step_lr > obj_step) {
       break;
     }
