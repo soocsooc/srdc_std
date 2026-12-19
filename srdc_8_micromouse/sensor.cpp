@@ -89,7 +89,8 @@ static inline short senProcess(unsigned char ch, short prev, unsigned short raw)
 // 柱を読むと値が急に下がるので、SEN_DROP_LOOKBACK[ms]前より基準値のSEN_DROP_PCT[%]を超えて
 // 下がったら落ち込み中とし、その間は負の誤差(壁から遠い向き)を0にする。落ち込み中の最小値から
 // 下がり幅のしきい値以上戻るか、下がる前の値近くまで戻るか、SEN_DIP_MAX_LEN[mm]走ったら終える。
-// 柱を読む間に機体が壁から離れても、谷を過ぎた時点で終わる。壁が見え始めた直後も値が上がる途中なので、
+// 柱を読む間に機体が壁から離れても、谷を過ぎた時点で終わる。最長距離で終えたときは、壁から離れ続けているとみなし、
+// 値が下がり止むまで次の落ち込みを判定しない。壁が見え始めた直後も値が上がる途中なので、
 // 壁ありになってからSEN_WALL_ONSET_LEN[mm]走るまでは負の誤差を0にする(設計メモ §14)
 static void sideUpdate(volatile t_sensor & s)
 {
@@ -102,6 +103,7 @@ static void sideUpdate(volatile t_sensor & s)
     s.error = 0;
     s.is_control = false;
     s.is_dip = false;
+    s.dip_block = false;
     s.onset_len = 0.0f;
     return;
   }
@@ -110,7 +112,9 @@ static void sideUpdate(volatile t_sensor & s)
 
   const short drop_th = (short)((long)s.ref * SEN_DROP_PCT / 100);
   if (!s.is_dip) {
-    if ((old - s.value) > drop_th) {
+    if ((old - s.value) <= drop_th) {
+      s.dip_block = false;
+    } else if (!s.dip_block) {
       s.is_dip = true;
       s.dip_base = old;
       s.dip_min = s.value;
@@ -119,9 +123,10 @@ static void sideUpdate(volatile t_sensor & s)
   } else {
     if (s.value < s.dip_min) s.dip_min = s.value;
     s.dip_len += (float)g_run.speed * 0.001f;  // 1msで進んだ距離[mm]
-    if (
-      (s.value >= s.dip_min + drop_th) || (s.value >= s.dip_base - drop_th / 2) ||
-      (s.dip_len > SEN_DIP_MAX_LEN)) {
+    if (s.dip_len > SEN_DIP_MAX_LEN) {
+      s.is_dip = false;
+      s.dip_block = true;
+    } else if ((s.value >= s.dip_min + drop_th) || (s.value >= s.dip_base - drop_th / 2)) {
       s.is_dip = false;
     }
   }

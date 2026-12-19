@@ -34,6 +34,7 @@ typedef struct
   short dip_base;  // 落ち込む前の値
   short dip_min;   // 落ち込み中の最小値
   float dip_len;   // 落ち込み中に走った距離[mm]
+  bool dip_block;  // 落ち込みが最長距離で終わった後、値が下がり続けている間は次の落ち込みを判定しない
   // 壁ありになってから走った距離[mm]。SEN_WALL_ONSET_LENまでは負の誤差を制御に使わない(sen_r/sen_lだけで使う、設計メモ §14)
   float onset_len;
 } t_sensor;

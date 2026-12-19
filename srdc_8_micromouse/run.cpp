@@ -219,11 +219,17 @@ void RUN::stop(void)
 // init_speedからmax_spまで加速して直進し、残りの距離が制動距離を切ったらfinish_speedまで減速する。
 // finish_speedがMIN_SPEEDなら止まり、それ以外は等速のまま終える。accが0ならsearch_accelで加減速する。
 // finish_speedがinit_speedより速いときは、accでfinish_speedまで上げる。距離が足りず届かなければ、
-// 届いた速度のまま終える(設計メモ §2)
-void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float acc)
+// 届いた速度のまま終える(設計メモ §2)。front_thで打ち切ったときは、その時点の速度のまま次の動作へつなぐ(設計メモ §11)
+void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float acc, int front_th)
 {
   int obj_step;
   if (acc <= 0.0f) acc = search_accel;
+  th_reached = false;
+  // 距離では区画境界の手前でも、前壁がしきい値に届いたら区画境界に着いたとみなす
+  auto frontReached = [&]() {
+    return (front_th > 0) && ((len - step_lr_len) <= DYNAMIC_EARLY_MAX) && g_sensor.sen_f.is_wall &&
+           (g_sensor.sen_f.value >= front_th);
+  };
 
   // 走行パラメータを設定してから割り込み制御を開始
   controlInterruptStop();
@@ -251,6 +257,10 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
     stepGet();
     speedSet(speed_target_l, speed_target_r);
     if (aborted) break;
+    if (frontReached()) {
+      th_reached = true;
+      break;
+    }
     if (
       // 残り距離で減速開始位置を判定
       (int)(len - step_lr_len) <
@@ -265,18 +275,25 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
     accel = -1.0 * acc;
   }
 
-  while (1) {
+  while (!th_reached) {
     stepGet();
     speedSet(speed_target_l, speed_target_r);
     if (aborted) break;
+    if (frontReached()) {
+      th_reached = true;
+      break;
+    }
     if (step_lr > obj_step) {
       break;
     }
   }
 
-  // 次の動作へつなげる速度があれば停止せず、その速度を維持
+  // 次の動作へつなげる速度があれば停止せず、その速度を維持。打ち切ったときはfinish_speedまで
+  // 下がりきっていないので、急に下げずにその速度でつなぐ(スラロームが旋回中にslalom_speedまで下げる)
   if (finish_speed == MIN_SPEED) {
     stop();
+  } else if (th_reached) {
+    stay((float)speed);
   } else {
     stay(min((double)speed, (double)finish_speed));
   }
@@ -287,8 +304,17 @@ void RUN::straight(int len, int init_speed, int max_sp, int finish_speed, float 
 void RUN::straightToSlalom(int len, int max_sp, float acc)
 {
   const int settle = constrain((int)slalom_settle_len, 0, len / 2);
-  straight(len - settle, (int)speed, max_sp, slalom_speed, acc);
-  if ((settle > 0) && !aborted) oneStep(settle, (int)speed);
+  // 直進は距離だけで区画をつなぐので、前の旋回のずれで先へ進みすぎていると曲がり始めが遅れる。
+  // 前壁がslalom_front_thに届いたら、そこを区画境界とみなして直進を終える(設計メモ §11)
+  straight(len - settle, (int)speed, max_sp, slalom_speed, acc, slalomFrontTh());
+  if ((settle > 0) && !aborted && !th_reached) oneStep(settle, (int)speed);
+}
+
+int RUN::slalomFrontTh(void) const
+{
+  if (slalom_front_th <= 0) return 0;
+  // セットごとのベース値にsen_ratioを掛ける。速いセットほどセンサの遅れで値が小さく出るので、低い値にしてある
+  return (int)(((long)slalom_front_th * g_sensor.ratio_pct + 50) / 100);
 }
 
 // 最小速度から指定速度まで加速して直進。止まった区画中心から走り出すので、横センサが前方の柱や
