@@ -92,14 +92,14 @@
 
 // 調整モード10で、区画境界での前壁ありの値(sen_f_wall)に掛けて前センサのしきい値を作る比率[‰](設計メモ §7)。
 // どれも実機で合わせた値(sen_f_wallが421のときの到達しきい値352・430、front_stop_th 750、slalom_front_thの最短368)と、
-// sen_f_wallが376のときに合わせたslalom_front_thの探索340を、sen_f_wallとの比にしたもの。センサの感度が変わっても値は比例して変わるとみなす。
+// sen_f_wallが376のときに合わせたslalom_front_thの探索340・最速300を、sen_f_wallとの比にしたもの。センサの感度が変わっても値は比例して変わるとみなす。
 // front_stop_thとslalom_front_thは、0(使わない)にしてあれば0のままにする
 #define FRONT_APPROACH_PML 836          // th_sen_f_approach(モード2)
 #define FRONT_APPROACH_SLALOM_PML 1021  // th_sen_f_approach_slalom(モード3の1区画の直進)
 #define FRONT_STOP_TH_PML 1781          // front_stop_th
 #define SLALOM_FRONT_TH_PML 904         // slalom_front_th(探索)
 #define SLALOM_FRONT_TH_FAST_PML 874    // slalom_front_th_fast(最短)
-#define SLALOM_FRONT_TH_FASTER_PML SLALOM_FRONT_TH_FAST_PML  // slalom_front_th_faster(最速)
+#define SLALOM_FRONT_TH_FASTER_PML 798  // slalom_front_th_faster(最速)
 
 // モード3の横壁の閾値(th_sen_r/l_slalom)の初期値はTH_SEN_R/L_INITと同じ(設計メモ §5)
 
@@ -198,7 +198,8 @@
 #define SLALOM_ENTRY_EXTRA_FASTER_INIT SLALOM_ENTRY_EXTRA_FAST_INIT
 #define SLALOM_EXIT_EXTRA_FASTER_INIT -2
 #define SLALOM_SETTLE_LEN_FASTER_INIT SLALOM_SETTLE_LEN_FAST_INIT
-#define SLALOM_FRONT_TH_FASTER_INIT SLALOM_FRONT_TH_FAST_INIT
+// 最速の前壁のしきい値は、700mm/sでは最短の値だと最初の旋回で外へ膨らんだので低くした(421×798‰)
+#define SLALOM_FRONT_TH_FASTER_INIT 336
 
 // 調整モードで使うセット(0:探索、1:最短、2:最速)
 #define ADJUST_SET_INIT 0
