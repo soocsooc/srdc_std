@@ -34,8 +34,8 @@ public:
   // 側方壁をモード3用のth_wall_slalomで判定する(設計メモ §5)
   void slalomSideWallGet(bool * wall_r, bool * wall_l);
   // スラロームの前に、前壁が見えていて前センサの値が今のセットのslalom_front_thに届いていなければ、
-  // しきい値まで進んで位置を合わせる(設計メモ §4・§11)
-  void slalomFrontAlign(void);
+  // しきい値まで進んで位置を合わせる。after_slalomがtrue(前の動作がスラローム)なら合わせない(設計メモ §4・§11)
+  void slalomFrontAlign(bool after_slalom);
 };
 
 extern SEARCH g_search;

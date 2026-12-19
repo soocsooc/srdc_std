@@ -491,7 +491,7 @@ Web ページの最下部にも同じ内容を表示しています。
 | `SEN_F_WALL_INIT`／`SEN_F_NOWALL_INIT` | 421／18 | 調整モード 10 の測定値（記録用） |
 | `TH_SEN_F_APPROACH_INIT` | 352 | モード 2 の到達しきい値（前センサの値） |
 | `TH_SEN_F_APPROACH_SLALOM_INIT` | 430 | モード 3 の到達しきい値（前センサの値） |
-| `FRONT_APPROACH_PML`／`FRONT_APPROACH_SLALOM_PML`／`FRONT_STOP_TH_PML`／`SLALOM_FRONT_TH_PML`／`SLALOM_FRONT_TH_FAST_PML`（`_FASTER_PML` は最短と同じ） | 836／1021／1781／1105／874 | 調整モード 10 で、壁ありの値に掛けて到達しきい値・`front_stop_th`・`slalom_front_th` にする比率 [‰]（[設計メモ §7](DESIGN_NOTES.md)） |
+| `FRONT_APPROACH_PML`／`FRONT_APPROACH_SLALOM_PML`／`FRONT_STOP_TH_PML`／`SLALOM_FRONT_TH_PML`／`SLALOM_FRONT_TH_FAST_PML`（`_FASTER_PML` は最短と同じ） | 836／1021／1781／904／874 | 調整モード 10 で、壁ありの値に掛けて到達しきい値・`front_stop_th`・`slalom_front_th` にする比率 [‰]（[設計メモ §7](DESIGN_NOTES.md)） |
 | `FRONT_STOP_TH_INIT`／`FRONT_STOP_REMAIN_INIT` | 750／55 | 減速中に前センサの値が `front_stop_th` に届いた所を、止まる位置の `front_stop_remain` [mm] 手前とみなす。`front_stop_th` が 0 なら使わない（[設計メモ §19](DESIGN_NOTES.md)） |
 | `ACCEL_WALL_HOLD_INIT` | 40 | 走り出してから、片壁の壁制御で壁から離れる向きの補正だけを使う距離 [mm]。0 なら制限しない（[設計メモ §18](DESIGN_NOTES.md)） |
 | （`th_sen_r/l_slalom` の初期値） | `TH_SEN_R/L_INIT` と同じ | モード 3 の側壁しきい値 |
@@ -509,12 +509,12 @@ Web ページの最下部にも同じ内容を表示しています。
 | `MAX_SPEED_INIT` | 1000 | 最短走行の最高速度 [mm/s] |
 | `MAX_SPEED_FASTER_INIT` | 1300 | モード 8 の最短走行の最高速度 [mm/s] |
 | `SLALOM_SPEED_INIT` | 550 | スラローム旋回中の速度 [mm/s] |
-| `SLALOM_INNER_RATIO_INIT`／`SLALOM_OUTER_GAIN_INIT`／`SLALOM_RAMP_LEN_INIT` | 0.2／0.3／30 | スラロームの形（`SLALOM_TREAD_WIDTH_INIT` の 99mm で張り出しは約 82mm） |
-| `SLALOM_TREAD_WIDTH_INIT` | 99（実機で合わせた値） | スラロームの旋回角に使うトレッド幅 [mm]。0 なら `tread_w` と同じ値を使う |
+| `SLALOM_INNER_RATIO_INIT`／`SLALOM_OUTER_GAIN_INIT`／`SLALOM_RAMP_LEN_INIT` | 0.2／0.3／30 | スラロームの形（`SLALOM_TREAD_WIDTH_INIT` の 97mm で張り出しは約 80mm） |
+| `SLALOM_TREAD_WIDTH_INIT` | 97（実機で合わせた値） | スラロームの旋回角に使うトレッド幅 [mm]。0 なら `tread_w` と同じ値を使う |
 | `SLALOM_ENTRY_EXTRA_INIT` | 0 | `slalomCell()` の旋回前の直進に足す距離 [mm]（−20〜30） |
 | `SLALOM_EXIT_EXTRA_INIT` | −3（最短は 0、最速は −2） | `slalomCell()` の旋回後の直進に足す距離 [mm]（−20〜30）。負にすると次の旋回が早く始まる |
 | `SLALOM_SETTLE_LEN_INIT` | 0 | スラロームの前の直進で、減速を区画境界のこの距離 [mm] 手前で終え、残りを `slalom_speed` で走る（0〜90、[設計メモ §3](DESIGN_NOTES.md)） |
-| `SLALOM_FRONT_TH_INIT`／`_FAST_INIT`／`_FASTER_INIT` | 465／368／368 | スラロームの前に、前壁が見えていて前センサの値がこれに届いていなければ、届くまで進んでから曲がる。速いセットほど低い値が合う。0 なら合わせない（[設計メモ §4](DESIGN_NOTES.md)） |
+| `SLALOM_FRONT_TH_INIT`／`_FAST_INIT`／`_FASTER_INIT` | 381／368／368 | スラロームの前に、前壁が見えていて前センサの値がこれに届いていなければ、届くまで進んでから曲がる。速いセットほど低い値が合う。0 なら合わせない（[設計メモ §4](DESIGN_NOTES.md)） |
 | `SLALOM_SPEED_FAST_INIT`／`SLALOM_INNER_RATIO_FAST_INIT`／`SLALOM_OUTER_GAIN_FAST_INIT`／`SLALOM_TREAD_WIDTH_FAST_INIT` | 600／0.26／0.45／97 | 最短のセットのスラロームの速度・形・トレッド幅（張り出しは約 83mm） |
 | `SEARCH_ACCEL_FAST_INIT`・ほかの `SLALOM_*_FAST_INIT` | 探索のセットと同じ | 最短のセットの半区画の加減速度とスラロームの値 |
 | `SLALOM_SPEED_FASTER_INIT`／`SLALOM_EXIT_EXTRA_FASTER_INIT` | 700／−2 | 最速のセットの旋回の速度と、旋回後の直進に足す距離 [mm] |

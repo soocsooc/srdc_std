@@ -52,9 +52,11 @@ void SEARCH::slalomSideWallGet(bool * wall_r, bool * wall_l)
   *wall_l = g_sensor.sen_l.value > g_sensor.sen_l.th_wall_slalom;
 }
 
-void SEARCH::slalomFrontAlign(void)
+void SEARCH::slalomFrontAlign(bool after_slalom)
 {
   if (g_run.slalom_front_th <= 0) return;
+  // 旋回の直後は前センサの値が平滑化で遅れて小さく出るので、しきい値に届かず延長の上限まで進んでしまう(設計メモ §4)
+  if (after_slalom) return;
   // セットごとのベース値にsen_ratioを掛ける。速いセットほどセンサの遅れで値が小さく出るので、低い値にしてある
   const int th = (int)(((long)g_run.slalom_front_th * g_sensor.ratio_pct + 50) / 100);
   if (g_sensor.sen_f.is_wall && (g_sensor.sen_f.value <= th)) {
@@ -151,6 +153,7 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
   const int cruise_speed = g_run.stoppableSpeed(HALF_SECTION);  // 半区画で止まり切れる速度
 
   if (!searchStart(gx, gy, gx2, gy2, cruise_speed)) return;
+  bool after_slalom = false;  // 前の動作がスラロームならtrue
 
   // センサで壁情報を更新し、次の方向へ進む
   while (!g_map.posIn(gx, gy, gx2, gy2)) {
@@ -169,18 +172,21 @@ void SEARCH::adachiSlalomDynamic(char gx, char gy, char gx2, char gy2)
         g_run.oneStepDynamic(
           SECTION, cruise_speed, g_sensor.th_approach_slalom, false, DYNAMIC_EXTEND_LEN, 0,
           SECTION - DYNAMIC_EARLY_MAX);
+        after_slalom = false;
         break;
       case right:
       case left:
         // スラロームが続くと距離だけで境界を決めるので、前壁の手前で位置を合わせてから曲がる(設計メモ §4)
-        slalomFrontAlign();
+        slalomFrontAlign(after_slalom);
         g_run.slalomCell(local_dir);
+        after_slalom = true;
         break;
       case rear:
         // 当てる壁のある側へ回る(設計メモ §5)
         g_run.decelerate(HALF_SECTION, g_run.speed, true);
         turnBack(g_sensor.sen_f.is_wall, is_wall_r, is_wall_l);
         g_run.accelerate(HALF_SECTION, cruise_speed);
+        after_slalom = false;
         break;
       case loca_dir_error:
         // motorDisable()はnextDirGet()の中で実行済み(設計メモ §8)

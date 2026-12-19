@@ -269,6 +269,7 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
 
   g_run.startAccelerate(HALF_SECTION, g_run.slalom_speed);
   cellEnter(glob_nextdir);
+  bool after_slalom = false;  // 前の動作がスラロームで、その後に直進していなければtrue
 
   // 曲がり角までの区間をまとめて走行する
   while (!g_map.posIn(gx, gy, gx2, gy2)) {
@@ -277,6 +278,7 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
     switch (dir) {
       case front:
         straight_count++;
+        after_slalom = false;
         break;
       case right:
       case left: {
@@ -291,8 +293,9 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
         ledWallShow(wall_l, g_sensor.sen_f.is_wall, wall_r);
         // 直進もスラロームも距離だけで区画をつなぐので、前壁の手前で位置を合わせてから曲がる
         // (モード3と同じ、設計メモ §4・§11)
-        g_search.slalomFrontAlign();
+        g_search.slalomFrontAlign(after_slalom);
         g_run.slalomCell(dir);
+        after_slalom = true;
         break;
       }
       case rear:
@@ -302,6 +305,7 @@ void FAST::runSlalomAt(short gx, short gy, short gx2, short gy2, short v_max)
         g_run.decelerate(HALF_SECTION, g_run.speed, true);
         g_search.turnBack(g_sensor.sen_f.is_wall, g_sensor.sen_r.is_wall, g_sensor.sen_l.is_wall);
         g_run.accelerate(HALF_SECTION, g_run.slalom_speed);
+        after_slalom = false;
         break;
       case loca_dir_error:
         // motorDisable()はfastPathNext()の中で実行済み(設計メモ §8)
