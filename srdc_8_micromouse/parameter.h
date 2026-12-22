@@ -242,10 +242,18 @@
 // 走行中にスイッチがこの時間[ms]続けて押されていたら、強制終了する(設計メモ §8)
 #define ABORT_HOLD_MS 30
 
-// 走行ログ(設計メモ §16)。記録の間隔[ms]と件数の上限。1件16バイトで、上限を超えたら古い方から上書きする。
-// 初期値では、動いている時間の最後の40秒分(64KB)が残る
+// 走行ログ(設計メモ §16)。記録の間隔[ms]と件数の上限。1件24バイトで、上限を超えたら古い方から上書きする。
+// メモリはLOG_CHUNK_RECORDS件(12KB)ずつ、空きヒープがLOG_HEAP_KEEP[バイト]より減らない範囲で確保する。
+// 上限まで確保できれば、動いている時間の最後の80秒分(192KB)が残る
 #define LOG_PERIOD_MS 10
-#define LOG_RECORD_MAX 4000
+#define LOG_RECORD_MAX 8000
+#define LOG_CHUNK_RECORDS 500
+// 確保した後に残す空きヒープ。Webサーバ(USE_WEB)はWi-Fiとサーバの分を多めに残す
+#if USE_WEB
+#define LOG_HEAP_KEEP 110000
+#else
+#define LOG_HEAP_KEEP 40000
+#endif
 
 // モード1・2で前壁の見落としに気付いたとき、区画中心を越えて減速してよい距離の上限[mm](設計メモ §15)
 #define FRONT_GUARD_OVERRUN_MAX 20

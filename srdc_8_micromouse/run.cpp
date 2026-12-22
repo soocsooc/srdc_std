@@ -164,7 +164,9 @@ void RUN::interrupt(void)
   if (speed_target_r < MIN_SPEED) speed_target_r = MIN_SPEED;
   if (speed_target_l < MIN_SPEED) speed_target_l = MIN_SPEED;
 
-  logSample(speed, speed_target_l, speed_target_r, con_wall.enable, turn_enable);  // 走行ログ(設計メモ §16)
+  // 走行ログ(設計メモ §16)
+  logSample(
+    speed, speed_target_l, speed_target_r, con_wall.enable, turn_enable, con_wall.error, turn_f);
 }
 
 void RUN::dirSet(t_CW_CCW dir_left, t_CW_CCW dir_right)
