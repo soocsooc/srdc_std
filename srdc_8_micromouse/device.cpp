@@ -94,6 +94,7 @@ static volatile bool g_motor_move = false;
 static volatile unsigned short g_step_hz_r = STEP_HZ_MIN;
 static volatile unsigned short g_step_hz_l = STEP_HZ_MIN;
 static volatile int g_step_r = 0, g_step_l = 0;          // 前進方向を正とする符号付きパルス数
+static volatile int g_step_base_r = 0, g_step_base_l = 0;  // stepperCounterClear()で消したパルス数の合計
 static volatile int g_step_sign_r = 1, g_step_sign_l = 1;  // 現在の回転方向(+1:前進、-1:後退)
 
 static inline void IRAM_ATTR clockPulse(uint8_t pin)
@@ -170,6 +171,8 @@ void stepperStop(void) { g_motor_move = false; }
 void stepperCounterClear(void)
 {
   portENTER_CRITICAL(&g_timer_mux);
+  g_step_base_l += g_step_l;
+  g_step_base_r += g_step_r;
   g_step_l = 0;
   g_step_r = 0;
   portEXIT_CRITICAL(&g_timer_mux);
@@ -180,6 +183,17 @@ void stepperCounterGet(int * l, int * r)
   portENTER_CRITICAL(&g_timer_mux);
   *l = g_step_l;
   *r = g_step_r;
+  portEXIT_CRITICAL(&g_timer_mux);
+}
+
+// 起動からの符号付きパルス数(stepperCounterClear()で消えない)。走行ログ(log.cpp)が使う。
+// 制御割り込みの中(logSample())からも呼ぶ。割り込みはg_timer_muxを持っているが、クリティカルセクションは
+// 同じコアで入れ子にできる
+void stepperTotalGet(int * l, int * r)
+{
+  portENTER_CRITICAL(&g_timer_mux);
+  *l = g_step_base_l + g_step_l;
+  *r = g_step_base_r + g_step_r;
   portEXIT_CRITICAL(&g_timer_mux);
 }
 
