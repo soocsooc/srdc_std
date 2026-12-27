@@ -18,24 +18,27 @@ jobs:
   compile-sketches:
     runs-on: ubuntu-24.04
     steps:
-      # ESP32 3.3.x のツールチェーンは大きく、ランナーのディスクが足りなくなるため、
-      # ビルドで使わないツール(.NET・Android SDK・GHC・CodeQL)を消して空きを作る
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h /
       - uses: actions/checkout@v4
       # ESP32のプラットフォームとツールチェーン(~/.arduino15)をキャッシュし、
       # ダウンロード元(GitHub Releases)の障害でビルドが失敗しないようにする。
       # プラットフォームのバージョンを変えたら、キーの esp32-3.3.11 も合わせて変える
       - name: Cache Arduino platforms
+        id: cache-arduino
         uses: actions/cache@v4
         with:
           path: ~/.arduino15
-          key: arduino15-${{ runner.os }}-esp32-3.3.11
+          key: arduino15-${{ runner.os }}-esp32-3.3.11-slim
+      # キャッシュがないときは全ツールチェーンをダウンロードして展開するので、ディスクが足りなくなる。
+      # ビルドで使わないツール(.NET・Android SDK・GHC・CodeQL)を消して空きを作る(1〜3分かかる)
+      - name: Free disk space
+        if: steps.cache-arduino.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: arduino/compile-sketches@v1
         with:
-          enable-deltas-report: true
+          # 変更前のスケッチもビルドしてサイズを比べる。結果を使うのは report ジョブ(PR)だけ
+          enable-deltas-report: ${{ github.event_name == 'pull_request' }}
           sketches-report-path: ${{ env.SKETCHES_REPORTS_PATH }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           fqbn: esp32:esp32:esp32
@@ -58,6 +61,22 @@ jobs:
             - srdc_7_P_control
             - srdc_8_micromouse
 
+      # 保存するキャッシュを小さくして、次回からの復元を速くする。ダウンロードした書庫と、
+      # ESP32(無印)のビルドで使わないツール(ほかのチップ用のライブラリなど)の中身を消す。
+      # フォルダごと消すと未インストールと判定されて再ダウンロードされるので、空のフォルダは残す
+      - name: Slim down Arduino platforms before caching
+        if: steps.cache-arduino.outputs.cache-hit != 'true'
+        run: |
+          du -sh ~/.arduino15
+          rm -rf ~/.arduino15/staging
+          for dir in ~/.arduino15/packages/esp32/tools/*/*/; do
+            case "$(basename "$(dirname "$dir")")" in
+              esp-x32 | esp32-libs | esptool_py) ;;
+              *) find "$dir" -mindepth 1 -delete ;;
+            esac
+          done
+          du -sh ~/.arduino15
+
       # This step is needed to pass the size data to the report job 
       - name: Upload sketches report to workflow artifact
         uses: actions/upload-artifact@v4
@@ -69,6 +88,9 @@ jobs:
     needs: compile-sketches  # Wait for the compile job to finish to get the data for the report
     if: github.event_name == 'pull_request' # Only run the job when the workflow is triggered by a pull request
     runs-on: ubuntu-24.04
+    # PRにコメントを書く権限。ないと403のリトライで2分待ったうえ、コメントも付かない
+    permissions:
+      pull-requests: write
     steps:
       # This step is needed to get the size data produced by the compile jobs
       - name: Download sketches reports artifact
