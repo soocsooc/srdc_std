@@ -118,7 +118,8 @@ public:
   void counterClear(void);
   // accは加減速の加速度[m/s^2]。0ならsearch_accel。front_thが正なら、残りがDYNAMIC_EARLY_MAX以下で
   // 前壁が見えていて前センサの値がfront_th以上になったところで打ち切る(lastThReached()がtrue、設計メモ §11)
-  void straight(int len, int init_speed, int max_sp, int finish_speed, float acc = 0.0f, int front_th = 0);
+  void straight(
+    int len, int init_speed, int max_sp, int finish_speed, float acc = 0.0f, int front_th = 0);
   // スラロームの前の直進。終わりの速度はslalom_speedで、減速をslalom_settle_lenだけ手前で終える。
   // 前壁がslalomFrontTh()に届いたら、距離が残っていても終える(設計メモ §3・§11)
   void straightToSlalom(int len, int max_sp, float acc = 0.0f);
