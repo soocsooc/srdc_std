@@ -27,7 +27,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.arduino15
-          key: arduino15-${{ runner.os }}-esp32-3.3.11-slim-v2
+          key: arduino15-${{ runner.os }}-esp32-3.3.11-slim-v3
       # キャッシュがないときは全ツールチェーンをダウンロードして展開するので、ディスクが足りなくなる。
       # ビルドで使わないツール(.NET・Android SDK・GHC・CodeQL)を消して空きを作る(1〜3分かかる)
       - name: Free disk space
@@ -61,21 +61,25 @@ jobs:
             - srdc_7_P_control
             - srdc_8_micromouse
 
-      # 保存するキャッシュを小さくして、次回からの復元を速くする。ダウンロードした書庫と、
+      # 保存するキャッシュを小さくして、次回からの復元を速くする。
+      # ツールは packages/ と internal/ の2か所に入り、ビルドでは sketch.yaml のプロファイル用の
+      # internal/ が使われる。そこで、ダウンロードした書庫、packages/ のツール、internal/ のうち
       # ESP32(無印)のビルドで使わないツール(ほかのチップ用のライブラリなど)の中身を消す。
       # フォルダごと消すと未インストールと判定されて再ダウンロードされるので、空のフォルダは残す
       - name: Slim down Arduino platforms before caching
         if: steps.cache-arduino.outputs.cache-hit != 'true'
         run: |
-          du -sh ~/.arduino15
-          rm -rf ~/.arduino15/staging
-          for dir in ~/.arduino15/packages/esp32/tools/*/*/; do
-            case "$(basename "$(dirname "$dir")")" in
-              esp-x32 | esp32-libs | esptool_py) ;;
-              *) find "$dir" -mindepth 1 -delete ;;
-            esac
+          cd ~/.arduino15
+          du -sh .
+          rm -rf staging
+          find packages/esp32/tools -mindepth 3 -delete
+          for tool in esp-rv32 riscv32-esp-elf-gdb xtensa-esp-elf-gdb openocd-esp32 \
+              esp32{c3,c5,c6,h2,p4,p4_es,s2,s3}-libs; do
+            for dir in internal/esp32_"$tool"_*/; do
+              find "$dir" -mindepth 1 -delete
+            done
           done
-          du -h --max-depth=6 ~/.arduino15 | sort -rh | head -30
+          du -sh . internal/* | sort -rh
 
       # This step is needed to pass the size data to the report job 
       - name: Upload sketches report to workflow artifact
