@@ -91,15 +91,15 @@
 #define TH_SEN_F_APPROACH_SLALOM_INIT 430
 
 // 調整モード10で、区画境界での前壁ありの値(sen_f_wall)に掛けて前センサのしきい値を作る比率[‰](設計メモ §7)。
-// どれも実機で合わせた値(sen_f_wallが421のときの到達しきい値352・430、front_stop_th 750、slalom_front_thの探索465・
-// 最短368)を、sen_f_wallとの比にしたもの。センサの感度が変わっても値は比例して変わるとみなす。
+// どれも実機で合わせた値(sen_f_wallが421のときの到達しきい値352・430、front_stop_th 750、slalom_front_thの最短368)と、
+// sen_f_wallが376のときに合わせたslalom_front_thの探索340・最速300を、sen_f_wallとの比にしたもの。センサの感度が変わっても値は比例して変わるとみなす。
 // front_stop_thとslalom_front_thは、0(使わない)にしてあれば0のままにする
 #define FRONT_APPROACH_PML 836          // th_sen_f_approach(モード2)
 #define FRONT_APPROACH_SLALOM_PML 1021  // th_sen_f_approach_slalom(モード3の1区画の直進)
 #define FRONT_STOP_TH_PML 1781          // front_stop_th
-#define SLALOM_FRONT_TH_PML 1105        // slalom_front_th(探索)
+#define SLALOM_FRONT_TH_PML 904         // slalom_front_th(探索)
 #define SLALOM_FRONT_TH_FAST_PML 874    // slalom_front_th_fast(最短)
-#define SLALOM_FRONT_TH_FASTER_PML SLALOM_FRONT_TH_FAST_PML  // slalom_front_th_faster(最速)
+#define SLALOM_FRONT_TH_FASTER_PML 798  // slalom_front_th_faster(最速)
 
 // モード3の横壁の閾値(th_sen_r/l_slalom)の初期値はTH_SEN_R/L_INITと同じ(設計メモ §5)
 
@@ -113,7 +113,7 @@
 
 // スラロームの旋回角の計算に使うトレッド幅[mm]。0ならTREAD_WIDTHと同じ値を使う。曲がりながら走るときの
 // 実際のトレッド幅は超信地旋回のときと違うことがあるので別に持つ。旋回の終わりで曲がりすぎるなら小さくする(設計メモ §3)
-#define SLALOM_TREAD_WIDTH_INIT 99
+#define SLALOM_TREAD_WIDTH_INIT 97
 
 #define CON_WALL_KP_INIT 0.5  // 壁制御の比例ゲイン
 // 壁制御の微分ゲイン。kd / kp は「何mm先の誤差を見越して補正するか」にあたる(STEP8_GUIDE.md §6)。
@@ -147,7 +147,7 @@
 // スラロームの旋回の形(設計メモ §3)
 // 外輪 = 速度×(1 + OUTER_GAIN×f)、内輪 = 速度×(1 − (1 − INNER_RATIO)×f)
 // fは旋回の強さ。外輪がRAMP_LEN[mm]走る間にfを0→1へ上げ、旋回の終わりに同じ距離で1→0へ下げる
-// 下の値(SLALOM_TREAD_WIDTH_INITの99mm)では、一定区間の旋回半径は約68mm、張り出しは約82mm(設計メモ §3)
+// 下の値(SLALOM_TREAD_WIDTH_INITの97mm)では、一定区間の旋回半径は約66mm、張り出しは約80mm(設計メモ §3)
 #define SLALOM_INNER_RATIO_INIT 0.2
 #define SLALOM_OUTER_GAIN_INIT 0.3
 #define SLALOM_RAMP_LEN_INIT 30.0
@@ -166,9 +166,9 @@
 
 // スラロームの前に、前壁が見えていて前センサの値がこのしきい値(ベース値。sen_ratioを掛けて使う)に届いていなければ、
 // 届くまで進んでから曲がる(slalomFrontAlign()、設計メモ §4・§11)。前センサの値は平滑化で遅れて出るので、
-// 速いセットほど低い値が合う。実機では、探索(モード3、400mm/s)は465、最短(モード5、600mm/s)は368で、
-// 旋回の出口でほぼ中心を通った。調整モード10で前壁ありの値から決まる(SLALOM_FRONT_TH_PMLなど)。0なら位置を合わせない
-#define SLALOM_FRONT_TH_INIT 465
+// 速いセットほど低い値が合う。実機では、探索(モード3、400mm/s)はsen_f_wallが376のとき340、
+// 最短(モード5、600mm/s)はsen_f_wallが421のとき368で、旋回の出口でほぼ中心を通った。調整モード10で前壁ありの値から決まる(SLALOM_FRONT_TH_PMLなど)。0なら位置を合わせない
+#define SLALOM_FRONT_TH_INIT 381
 
 // ---- 最短・最速のセット ----
 
@@ -198,7 +198,8 @@
 #define SLALOM_ENTRY_EXTRA_FASTER_INIT SLALOM_ENTRY_EXTRA_FAST_INIT
 #define SLALOM_EXIT_EXTRA_FASTER_INIT -2
 #define SLALOM_SETTLE_LEN_FASTER_INIT SLALOM_SETTLE_LEN_FAST_INIT
-#define SLALOM_FRONT_TH_FASTER_INIT SLALOM_FRONT_TH_FAST_INIT
+// 最速の前壁のしきい値は、700mm/sでは最短の値だと最初の旋回で外へ膨らんだので低くした(421×798‰)
+#define SLALOM_FRONT_TH_FASTER_INIT 336
 
 // 調整モードで使うセット(0:探索、1:最短、2:最速)
 #define ADJUST_SET_INIT 0
